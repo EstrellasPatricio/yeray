@@ -3,6 +3,9 @@ import { defineConfig } from 'wxt';
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
+    name: 'Yeray',
+    description: 'Análisis orientativo de señales de manipulación en tiendas en línea.',
+    host_permissions: ['http://127.0.0.1/*'],
     permissions: ['activeTab', 'tabs', 'storage'],
     icons: {
       16: 'icon/16.png',
