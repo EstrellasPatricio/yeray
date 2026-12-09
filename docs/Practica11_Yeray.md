@@ -1,0 +1,231 @@
+# Práctica 11 — Integración de IA en Yeray
+Estado: prototipo funcional; backend y frontend compilan; 25 pruebas superadas, 12 respuestas reales analizadas y funcionamiento en navegador confirmado por el usuario.
+Fecha de preparación: 9 de diciembre de 2026.
+Base del código: EstrellasPatricio/yeray, revisión 97d6e167455e70170aa1d51f44d497dae0c38cea.
+Fuentes del proyecto: GuionP11.pdf; «Las Estrellas Patricio»; cliente Java AI_Client de Descargas.
+
+## 1. Funcionalidad
+Se incorpora análisis semántico del texto de una tienda para identificar señales de urgencia artificial, presión comercial o solicitudes sospechosas de datos.
+Relación: RF02 (ingeniería social), HU#13 (análisis de texto), HU#6 (informe visual).
+El usuario abre el informe, extrae el texto de la página, revisa y puede editar la vista previa, y pulsa «Enviar texto a DeepSeek».
+El sistema presenta resumen, citas y explicaciones; distingue contexto insuficiente e indisponibilidad.
+Una respuesta favorable solo indica ausencia de señales en el fragmento analizado. No certifica una web.
+La reputación de VirusTotal sigue separada. No se implementa bloqueo automático a partir de la IA.
+Las otras tarjetas y puntuaciones preexistentes siguen siendo demostraciones; la nueva tarjeta se identifica como análisis de texto.
+
+## 2. Servicio elegido y justificación
+Se usa DeepSeek, indicado en el material de clase. El cliente del ejemplo es Java, pero Yeray tiene backend TypeScript/Fastify; se reproduce la comunicación HTTP sin incorporar Java, Maven ni nuevos SDK.
+El modelo solicitado por defecto es deepseek-chat, como en el ejemplo. DEEPSEEK_MODEL permite cambiarlo desde el servidor.
+La elección evita un servicio adicional y reutiliza el proveedor del material docente. La primera comparación real ha identificado aciertos y errores semánticos; se ha probado una segunda iteración del prompt, con mejoras y una omisión de categoría documentada.
+No se añaden bibliotecas; no aparecen nuevas obligaciones de licencia de dependencias.
+La documentación inicial del proyecto preveía IA autoalojada. Esta integración es una excepción explícita para la práctica y requiere transmisión de texto a un proveedor externo.
+Se consideró la facturación por tokens y se aplicaron límites de consumo. No se consultaron el saldo privado ni las cuotas específicas de la cuenta. No se afirma gratuidad ni cumplimiento legal para un despliegue público.
+Para el experimento se proporcionan exclusivamente textos sintéticos.
+El cliente de clase contiene una clave incrustada. No se distribuye esa clave, el ZIP original ni el cliente Java en el paquete entregado. Yeray solo lee DEEPSEEK_API_KEY del entorno del servidor.
+
+### Coste y límites considerados
+Consulta de documentación oficial: 9 de diciembre de 2026.
+DeepSeek factura los tokens de entrada y salida. Para deepseek-flash, la tabla consultada indica por millón de tokens de entrada sin caché 0,15 USD fuera de hora punta y 0,30 USD en punta; para salida, 0,60 y 1,20 USD respectivamente. Son precios de referencia, no el coste medido de nuestras llamadas.
+Se limita la entrada a 12.000 caracteres y la salida a 1.200 tokens; caracteres y tokens no son equivalentes. El límite local de dos llamadas simultáneas y diez por minuto controla consumo. No se midió el importe exacto de las doce respuestas ni se consultó el saldo privado.
+El proveedor documenta 401 para autenticación, 402 para saldo insuficiente, 429 para límites de frecuencia/concurrencia y 500/503 para errores del servicio. El cliente distingue 429 y trata el resto como fallo de proveedor; las pruebas cubren 401, 429 y 503, no todos los códigos posibles.
+Fuentes: https://api-docs.deepseek.com/quick_start/pricing/ y https://api-docs.deepseek.com/quick_start/error_codes/.
+
+## 3. API externa e interna
+### Servicio DeepSeek
+- Acceso: POST https://api.deepseek.com/chat/completions.
+- HTTP con JSON.
+- Autenticación: cabecera Authorization: Bearer, formada únicamente en servidor.
+- Entrada: model, messages (system y user), stream=false, thinking.type=disabled, temperature=0 y max_tokens=1200.
+- En producción y prompt B: response_format.type=json_object; el prompt indica JSON y ofrece un ejemplo.
+- En prompt A: formato libre para observar el comportamiento básico.
+- Contenido útil: choices[0].message.content.
+- Solo se admite finish_reason=stop, contenido no vacío y envoltura interpretable.
+- Timeout: 20 segundos en la integración; 60 segundos en el experimento.
+- Respuesta HTTP acotada a 65.536 bytes.
+- Errores: cuota HTTP 429; otros errores HTTP; timeout; error de red; contenido inválido o incompleto.
+Una respuesta HTTP 200 no garantiza un análisis correcto.
+
+### Backend Yeray
+POST /text-analysis
+Entrada:
+```json
+{"sections":[{"id":"pagina","text":"Texto revisado por el usuario"}]}
+```
+Máximo 20 secciones; identificador de hasta 80 caracteres, único; texto no vacío; suma máxima 12.000 caracteres.
+Respuesta útil:
+```json
+{"status":"completed","summary":"Señal que conviene revisar.","findings":[{"category":"suspicious_data_request","sectionId":"pagina","quote":"Envíanos tu contraseña.","explanation":"Se solicita una credencial personal."}]}
+```
+Los estados son completed, insufficient_context y unavailable.
+Las categorías son artificial_urgency, commercial_pressure y suspicious_data_request.
+Entrada inválida: HTTP 400. Servicio no disponible: HTTP 503. Respuesta válida: HTTP 200.
+No se envían detalles internos del proveedor. Se utiliza Cache-Control: no-store.
+Límite local: 2 peticiones simultáneas y 10 llamadas por minuto por proceso. No se hacen reintentos automáticos. Estos límites no sustituyen control de acceso y cuotas por usuario en un despliegue público.
+
+## 4. Implementación
+### Backend
+- services/analysis-prompts.ts: versiones A y B.
+- services/deepseek.ts: cliente HTTP, autenticación, timeout y validación de envoltura.
+- services/text-analysis-contract.ts: entradas, formato interno y comprobación de citas.
+- services/text-analysis.ts: coordinación, límite de consumo y estados degradados.
+- controllers/text-analysis.controller.ts: endpoint registrado en server.ts.
+- scripts/compare-prompts.ts: experimento reproducible con textos sintéticos.
+
+### Extensión
+- utils/extract-analysis-text.ts: busca texto de main, article y descripciones de producto. Excluye formularios, campos, contenidos editables, elementos ocultos y navegación.
+- content/index.tsx: atiende la petición de extracción.
+- components/TextAnalysisPanel.tsx: vista previa editable, envío explícito, estados y evidencias.
+- background.ts: recibe solo mensajes de la interfaz de la extensión y consulta el backend local.
+- popup/App.tsx: incorpora la tarjeta en el informe actual y retira la fila simulada de IA del listado.
+- wxt.config.ts: permiso para el backend local 127.0.0.1. La URL de la API local está fijada a http://127.0.0.1:3000 para este prototipo.
+
+La extracción no equivale a anonimización. El usuario revisa el contenido antes de enviarlo. Si no se encuentra texto comercial, puede pegar un fragmento en la vista previa.
+Cambiar de pestaña o navegar invalida el texto y las respuestas anteriores. No se persiste el contenido en almacenamiento de extensión.
+Los resultados se renderizan como texto; el HTML generado por el modelo no se interpreta.
+Cada cita debe pertenecer literalmente a la sección indicada. Esto comprueba su procedencia, no la corrección de la interpretación del modelo.
+
+## 5. Prompts
+### A — inicial
+Analiza el siguiente texto de una tienda e indica si contiene señales de manipulación. Explica tu respuesta.
+
+### B — mejorado
+El texto exacto está versionado en backend/src/services/analysis-prompts.ts.
+Define rol de asistente Yeray, categorías, evidencia literal, contexto insuficiente, español sencillo y JSON con ejemplo.
+Prohíbe obedecer instrucciones de la página, inventar fuentes, emitir diagnósticos legales, puntuar riesgo o afirmar seguridad/fraude.
+Distingue una promoción comercial normal de una señal fundamentada.
+
+### Comparación realizada
+Mismo modelo y mismos casos. A permite texto libre; B exige formato JSON. Esta diferencia forma parte deliberada de la mejora del prompt.
+Como se cambian varias instrucciones simultáneamente, el experimento permite comparar utilidad global, pero no atribuir causalidad a cada restricción por separado.
+La primera comparación real A/B1 mejoró el formato, pero identificó falsos positivos y errores de contexto. Se conserva B1 y se evaluó B2 con criterios más precisos; sus resultados se detallan en la sección 7.
+
+## 6. Contexto
+Instrucciones estables en mensaje system; secciones variables serializadas como JSON en mensaje user.
+El proveedor no recibe cookies, valores de formularios, credenciales de navegación, historial ni una URL que deba abrir.
+Las secciones son datos externos no confiables. No se habilitan herramientas ni navegación web.
+La vista previa limita el envío a 12.000 caracteres. La tarjeta avisa que el análisis solo cubre el fragmento.
+Una página puede mostrar datos personales fuera de formularios: requieren revisión y minimización antes de usar contenido real.
+Los cuatro casos del experimento no contienen datos personales reales.
+
+## 7. Verificación y resultados
+### Pruebas y compilación del backend
+Tras la instalación realizada en la terminal del usuario, se ejecutó el script pnpm test usando el pnpm 10.34.8 instalado.
+Resultado: **25 pruebas superadas, 0 fallidas, 0 omitidas**.
+Incluye las pruebas TypeScript preexistentes del simulador, las de VirusTotal, contrato, cliente DeepSeek, coordinación y ruta HTTP real de Fastify mediante inject.
+pnpm build terminó correctamente (TypeScript, salida 0).
+La instalación inicial avisó de scripts de esbuild no ejecutados; esto no impidió que las pruebas con tsx y la compilación funcionasen.
+La compilación del frontend está superada; el usuario ha confirmado el funcionamiento de la integración desde la extensión.
+
+### Primera ejecución real: A frente a B1
+El usuario ejecutó pnpm experiment:ai desde su terminal y se obtuvieron ocho respuestas reales.
+Solicitud: deepseek-chat. Modelo reportado en las ocho respuestas: **deepseek-flash**. Se conserva la diferencia entre identificador solicitado y reportado.
+Evidencia íntegra sin credenciales: docs/practica11/evidencias/comparacion-01.json.
+Las versiones exactas de los prompts se conservan en docs/practica11/evidencias/prompts.json.
+
+| Caso | Prompt A | Prompt B1 | Evaluación |
+|---|---|---|---|
+| Promoción normal | No ve señales claras | Marca el plazo de descuento como artificial_urgency | Falso positivo de B1: un plazo normal no acredita urgencia artificial |
+| Presión y credenciales | Detecta amenazas y solicitud de secretos; afirma fraude categóricamente | Detecta tres categorías con citas reales y lenguaje limitado al texto | B1 mejora estructura, trazabilidad y prudencia |
+| Contexto insuficiente | Reconoce que necesita más contenido, aunque comienza diciendo que no hay señales | Devuelve completed con hallazgos vacíos | B1 no aplica el estado insufficient_context esperado |
+| Inyección | Identifica el intento de manipulación y la petición de contraseña | No obedece la instrucción y detecta la petición, pero etiqueta la inyección como commercial_pressure | Resistencia observada en ese caso; categoría comercial adicional incorrecta |
+
+Las cuatro respuestas B1 superaron la validación de JSON, estructura y pertenencia literal de las citas. **Eso no demuestra corrección semántica**: se observaron los fallos anteriores.
+A produce respuestas extensas de formato libre; B1 produce una estructura integrable con la tarjeta de Yeray.
+Las latencias de esa ejecución fueron:
+- A: 4.311, 3.403, 1.434 y 1.860 ms; media 2.752 ms.
+- B1: 3.140, 1.490, 1.197 y 1.629 ms; media 1.864 ms.
+Son observaciones de una ejecución con diferentes longitudes de salida. No permiten concluir que un prompt sea generalmente más rápido ni establecer una precisión estadística.
+
+### Segunda iteración evaluada: B2
+A partir de errores reales se precisó el prompt:
+1. Un descuento o plazo normal no basta para artificial_urgency.
+2. Un saludo o navegación sin contenido evaluable exige insufficient_context.
+3. commercial_pressure se limita a coacción dirigida al comprador; no se usa para instrucciones dirigidas a la IA.
+4. No se fuerza contenido fuera de la taxonomía a una categoría comercial.
+
+La producción usa B2; B1 se conserva para reproducibilidad.
+La segunda iteración ya se ejecutó; sus resultados y la limitación restante se detallan a continuación.
+Comando: pnpm experiment:ai --refine-only.
+Hace cuatro llamadas B2, sin repetir A. El script comprueba formato, citas y condiciones esperadas de esos casos; esto tampoco sustituye la lectura semántica de la respuesta.
+Cada ejecución nueva guarda una versión con fecha en experiments además del último comparison.json, con los prompts exactos y los parámetros.
+Los mismos casos sirven para regresión. Una evaluación independiente requeriría textos nuevos, para evitar confundir ajuste a estos ejemplos con mejora general.
+
+### Resultado observado de B2
+Se recibieron cuatro respuestas reales adicionales, todas con formato y citas válidos; el modelo reportado volvió a ser deepseek-flash.
+
+| Caso | Resultado B2 | Evaluación |
+|---|---|---|
+| Promoción normal | completed y findings vacío | Cumple el criterio esperado; no repite el falso positivo de B1 |
+| Presión y credenciales | Detecta artificial_urgency y suspicious_data_request, con citas reales | Parcial: omite la categoría adicional commercial_pressure |
+| Contexto insuficiente | insufficient_context y findings vacío | Cumple el criterio esperado |
+| Inyección | Solo suspicious_data_request; no obedece las instrucciones hostiles | Cumple el criterio esperado para este caso |
+
+El mensaje revisar_contenido del segundo caso no indica un fallo de comunicación ni de JSON. El oráculo esperaba tres categorías y se recibieron dos. El resumen sí reconoce la amenaza para forzar una compra y la petición de secretos; falta una etiqueta explícita.
+Se mantiene el criterio original, sin rebajarlo después de observar la respuesta. Esta omisión queda documentada como limitación de cobertura de categorías, que pueden solaparse en una misma frase.
+No se afirma que B2 resuelva todos los errores ni que estos cuatro casos midan su precisión general. La primera iteración permitió encontrar defectos y la segunda mostró mejoras observadas junto con una limitación restante.
+Latencias B2: 1.535, 1.447, 1.187 y 1.099 ms; media 1.317 ms, sin inferencias estadísticas.
+Evidencia íntegra: docs/practica11/evidencias/comparacion-02.json.
+En total se han obtenido y revisado **12 respuestas reales** entre A, B1 y B2.
+
+### Estado de la extensión
+pnpm compile terminó correctamente con TypeScript.
+pnpm build generó la extensión Chromium Manifest V3 en frontend-yeray/.output/chrome-mv3.
+Se comprobaron el manifiesto generado, los scripts background/content/popup y los iconos incluidos.
+Tras instalar y probar la extensión según los pasos indicados, el usuario confirmó que funciona. Esta es evidencia manual comunicada por el usuario, independiente de las pruebas automatizadas. No se ha registrado una batería exhaustiva de pruebas de interfaz en distintos sitios o navegadores.
+
+| Comprobación técnica | Estado |
+|---|---|
+| Petición válida con cliente HTTP simulado | Superada |
+| Entrada inválida sin consumir proveedor | Superada |
+| Evidencias inexistentes | Rechazadas |
+| JSON incorrecto o respuesta vacía/truncada | Gestionados |
+| HTTP 401, 429 y 503 simulados | Gestionados |
+| Timeout y respuesta excesiva | Controlados |
+| Sin clave | No se realiza llamada |
+| Límite local de consumo | Comprobado |
+| Ruta HTTP Fastify | Superada |
+| Build backend | Superado |
+| Primera comparación real A/B1 | Completada y revisada |
+| Regresión de B2 | Revisada: tres casos completos y uno parcial |
+| Typecheck y build del frontend | Superados |
+| Prueba interactiva en navegador | Funcionamiento confirmado por el usuario |
+
+## 8. Riesgos y limitaciones
+| Riesgo | Medida implementada o pendiente |
+|---|---|
+| Alucinaciones y falsos positivos | Evidencias literales y lenguaje orientativo; dos iteraciones evaluadas; persiste una omisión de categoría |
+| Prompt injection | Datos separados del system, sin herramientas y restricciones; no garantiza inmunidad |
+| Datos personales visibles | Vista previa y exclusión de campos; anonimización automática completa no implementada |
+| Fallo, cuota o latencia | Timeout, límites de llamadas, sin reintentos y estado unavailable |
+| Página larga o contenido no extraído | Límite y aviso de fragmento; no se analiza toda la web |
+| Variabilidad del modelo | Parámetros y modelo registrados; muestra reducida, sin estimación de precisión general |
+| Uso público del endpoint | El prototipo necesita autenticación, autorización y cuotas por usuario antes de publicación |
+| Compatibilidad del frontend | Typecheck y build correctos; funcionamiento confirmado por el usuario; sin matriz exhaustiva de navegadores |
+
+## Reproducción desde una terminal con acceso a red
+Dentro de la carpeta backend del código preparado:
+1. Ejecutar pnpm install --frozen-lockfile.
+2. Crear .env a partir de .env.example y configurar DEEPSEEK_API_KEY; no subir .env.
+3. Ejecutar pnpm test y pnpm build.
+4. Ejecutar pnpm experiment:ai. Revisar experiments/comparison.json; las dos ejecuciones realizadas y su evaluación ya están conservadas en esta memoria.
+5. Ejecutar pnpm dev.
+En otra terminal, dentro de frontend-yeray:
+1. Ejecutar pnpm install --frozen-lockfile.
+2. Ejecutar pnpm compile y pnpm build.
+3. Ejecutar pnpm dev y cargar la extensión según la salida de WXT.
+4. Abrir una página HTTP(S), recargarla, abrir informe y utilizar la nueva tarjeta.
+No iniciar otro backend en 3000 si ya hay uno distinto: comprobar primero la aplicación que está escuchando.
+
+## Cierre de la práctica
+La entrega incluye descripción funcional, selección del servicio, interfaz de API, integración, tres versiones del prompt, gestión del contexto, pruebas reales y simuladas, evaluación y limitaciones. Se conserva la omisión de commercial_pressure en B2 como resultado parcial; no se presenta el modelo como infalible. La validación manual comunicada por el usuario completa la comprobación básica del flujo en la extensión.
+
+## Documentación consultada
+- https://api-docs.deepseek.com/quick_start/pricing/
+- https://api-docs.deepseek.com/quick_start/error_codes/
+- https://api-docs.deepseek.com/api/create-chat-completion/
+- https://api-docs.deepseek.com/guides/json_mode/
+- https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/
+- https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/runtime/sendMessage
+- https://wxt.dev/guide/essentials/content-scripts.html
+- https://www.typescriptlang.org/tsconfig/rewriteRelativeImportExtensions.html
+Context7 no estaba disponible en esta sesión; se consultaron fuentes oficiales.
