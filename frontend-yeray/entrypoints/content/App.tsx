@@ -43,10 +43,11 @@ function App() {
       const selectedText = window.getSelection()?.toString().trim() ?? '';
       if (!selectedText) return;
 
+      const minimizedUrl = `${window.location.origin}${window.location.pathname}`;
       await browser.storage.local.set({
         'yeray-selected-text': selectedText,
         'yeray-selected-domain': domain,
-        'yeray-selected-url': window.location.href,
+        'yeray-selected-url': minimizedUrl,
       });
 
       window.getSelection()?.removeAllRanges();
