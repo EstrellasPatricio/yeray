@@ -19,13 +19,17 @@ Rama: feat/practica-11-ia. Base: main, revisión 97d6e167455e70170aa1d51f44d497d
 - El funcionamiento manual confirmado no equivale a una batería exhaustiva de pruebas de interfaz.
 
 ## Pendientes para cerrar la revisión y entrega del equipo
-- [ ] Revisar el código y reproducir los comandos de comprobación en otra máquina.
-- [ ] Revisar la memoria frente a los ocho entregables del guion, completar los datos del grupo y preparar el formato final que pida el profesor.
+- [x] Revisar el código y reproducir los comandos de comprobación en otra máquina (verificado el 10/12/2026: backend 25/25 tests + build OK; frontend compile + build OK; revisión de código sin incidencias).
+- [ ] Revisar la memoria frente a los ocho entregables del guion y preparar el formato final que pida el profesor (datos del grupo ya completados en `Practica11_Yeray.md`).
 - [ ] Reproducir la demostración en la extensión y dejar una nota con página/caso, resultado y navegador; añadir capturas si el equipo decide usarlas en la entrega.
-- [ ] Revisar el resultado parcial de B2 y acordar si se entrega documentado como limitación o se mejora la cobertura de categorías y se repite el experimento.
+- [ ] Revisar el resultado parcial de B2 y acordar si se entrega documentado como limitación (estado actual) o se mejora la cobertura de categorías y se repite el experimento.
 - [ ] Contrastar con algunos textos nuevos si se quiere sostener una mejora general: los cuatro ejemplos actuales son una muestra pequeña reutilizada para ajustar el prompt.
-- [ ] Coordinar los cambios de popup y selección de texto con las PR #17 y #9 antes de integrar, para conservar el trabajo de los compañeros. Esta rama no integra esas PR.
+- [x] Analizar el solapamiento de cambios de popup y selección de texto con las PR #17 y #9 antes de integrar (ver sección siguiente; pendiente aplicar la resolución cuando se fusionen).
 - [ ] Revisar la descripción final y obtener aprobación del equipo antes de fusionar.
+
+## Coordinación con PR #17 y PR #9
+- **PR #17** (`feat: conservar selección y borrador por pestaña y página`): solapamiento menor en `frontend-yeray/entrypoints/popup/App.tsx` (la PR #23 solo añade el import de `TextAnalysisPanel`, filtra `'ai'` de `currentChecks` y monta `<TextAnalysisPanel />` en la vista de informe). `content/App.tsx` (PR #17) y `content/index.tsx` (PR #23) no colisionan.
+- **PR #9** (`feat: login, registro, logout y sesión persistente`): solapamiento alto en el popup. La PR #9 elimina `frontend-yeray/entrypoints/popup/App.css` (migra estilos a `style.css`), refactoriza `entrypoints/popup/App.tsx` y modifica `wxt.config.ts` y `package.json`. Al integrar ambas, habrá que trasladar los estilos `.ai-analysis-panel` a `style.css` y montar `<TextAnalysisPanel />` en la vista de informe resultante de la PR #9.
 
 ## Resultado parcial conocido: B2
 En presion_y_credenciales, B2 identifica artificial_urgency y suspicious_data_request con citas reales y explica la amenaza para forzar una compra.

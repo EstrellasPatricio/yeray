@@ -1,6 +1,8 @@
 # Práctica 11 — Integración de IA en Yeray
-Estado: prototipo funcional; backend y frontend compilan; 25 pruebas superadas, 12 respuestas reales analizadas y funcionamiento en navegador confirmado por el usuario.
-Fecha de preparación: 9 de diciembre de 2026.
+Equipo: **Las Estrellas Patricio**
+Integrantes: Jose González Blanco, Sofía Si Villalba Jiménez, Alejandro Jiménez González, Adrián Tejada Macías, Soraya Bennai Sadqi, Manuel Espinosa Llabrés, Salma Boulagna Moreno, Gonzalo Ruiz Sánchez y Alberto Banderas Sánchez.
+Estado: prototipo funcional; backend y frontend compilan; 25 pruebas superadas, 12 respuestas reales analizadas, verificación reproducida en una segunda máquina y funcionamiento en navegador confirmado por el usuario.
+Fecha de preparación: 9 de diciembre de 2026 (revisión cruzada y datos del grupo completados el 10 de diciembre de 2026).
 Base del código: EstrellasPatricio/yeray, revisión 97d6e167455e70170aa1d51f44d497dae0c38cea.
 Fuentes del proyecto: GuionP11.pdf; «Las Estrellas Patricio»; cliente Java AI_Client de Descargas.
 
@@ -115,6 +117,12 @@ Incluye las pruebas TypeScript preexistentes del simulador, las de VirusTotal, c
 pnpm build terminó correctamente (TypeScript, salida 0).
 La instalación inicial avisó de scripts de esbuild no ejecutados; esto no impidió que las pruebas con tsx y la compilación funcionasen.
 La compilación del frontend está superada; el usuario ha confirmado el funcionamiento de la integración desde la extensión.
+
+### Revisión cruzada en una segunda máquina (10 de diciembre de 2026)
+Se ha clonado la rama `feat/practica-11-ia` en un segundo equipo y se han reproducido los comandos completos:
+- Backend: `corepack pnpm install --frozen-lockfile`, `corepack pnpm test` (**25/25 pruebas superadas, 0 fallidas**) y `corepack pnpm build` (salida 0).
+- Frontend: `corepack pnpm install --frozen-lockfile`, `corepack pnpm compile` (salida 0) y `corepack pnpm build` (paquete `chrome-mv3` generado sin errores).
+- Revisión de código: sin dependencias nuevas ni claves filtradas; validación estricta de entrada/salida, límites de tamaño/timeout, verificación literal de citas y comprobación de origen en `background.ts` confirmados.
 
 ### Primera ejecución real: A frente a B1
 El usuario ejecutó pnpm experiment:ai desde su terminal y se obtuvieron ocho respuestas reales.
