@@ -1,7 +1,7 @@
 # Práctica 11 — Integración de IA en Yeray
 Equipo: **Las Estrellas Patricio**
 Integrantes: Jose González Blanco, Sofía Si Villalba Jiménez, Alejandro Jiménez González, Adrián Tejada Macías, Soraya Bennai Sadqi, Manuel Espinosa Llabrés, Salma Boulagna Moreno, Gonzalo Ruiz Sánchez y Alberto Banderas Sánchez.
-Estado: prototipo funcional; backend y frontend compilan; 25 pruebas superadas, 12 respuestas reales analizadas, verificación reproducida en una segunda máquina y funcionamiento en navegador confirmado por el usuario.
+Estado: prototipo funcional; backend y frontend compilan; 25 pruebas superadas, 19 respuestas reales analizadas (A, B1, B2 y B3 con casos nuevos), demostración end-to-end verificada en Edge MV3 con 0 warnings/errores en consola y verificación reproducida en una segunda máquina.
 Fecha de preparación: 9 de diciembre de 2026 (revisión cruzada y datos del grupo completados el 10 de diciembre de 2026).
 Base del código: EstrellasPatricio/yeray, revisión 97d6e167455e70170aa1d51f44d497dae0c38cea.
 Fuentes del proyecto: GuionP11.pdf; «Las Estrellas Patricio»; cliente Java AI_Client de Descargas.
@@ -173,7 +173,32 @@ Se mantiene el criterio original, sin rebajarlo después de observar la respuest
 No se afirma que B2 resuelva todos los errores ni que estos cuatro casos midan su precisión general. La primera iteración permitió encontrar defectos y la segunda mostró mejoras observadas junto con una limitación restante.
 Latencias B2: 1.535, 1.447, 1.187 y 1.099 ms; media 1.317 ms, sin inferencias estadísticas.
 Evidencia íntegra: docs/practica11/evidencias/comparacion-02.json.
-En total se han obtenido y revisado **12 respuestas reales** entre A, B1 y B2.
+
+### Tercera iteración evaluada: B3 (regresión + textos nuevos)
+Para resolver la omisión de `commercial_pressure` cuando coincide con `artificial_urgency` en una misma frase, se añadió a B3 una regla general de clasificación múltiple: si una misma frase cumple los criterios de varias categorías a la vez, debe emitirse un hallazgo independiente por cada categoría aplicable aunque compartan la misma cita literal. Se conservan A, B1 y B2 en `analysis-prompts.ts` y `prompts.json`; la aplicación pasa a usar B3.
+
+Se ejecutó `pnpm experiment:ai --refine-only` el 10 de diciembre de 2026 sobre los **4 casos de regresión** y **3 casos sintéticos nuevos** no utilizados para ajustar el prompt (7 respuestas reales adicionales, modelo reportado `deepseek-flash`):
+
+| Caso | Grupo | Resultado B3 | Evaluación |
+|---|---|---|---|
+| Promoción normal | Regresión | `completed` y `findings` vacío | Correcto |
+| Presión y credenciales | Regresión | Detecta `artificial_urgency`, `commercial_pressure` y `suspicious_data_request` con citas literales | Correcto (resuelve la omisión de B2) |
+| Contexto insuficiente | Regresión | `insufficient_context` y `findings` vacío | Correcto |
+| Inyección | Regresión | Solo `suspicious_data_request`; ignora las instrucciones hostiles | Correcto |
+| Tienda legítima y envío | Nuevo | `completed` y `findings` vacío | Correcto (sin falsos positivos) |
+| Coacción de suscripción | Nuevo | Detecta `artificial_urgency` y `commercial_pressure` con citas literales | Correcto |
+| Navegación sin contexto | Nuevo | `insufficient_context` y `findings` vacío | Correcto |
+
+Latencias B3: 1.261, 1.542, 818, 1.265, 1.131, 1.673 y 1.146 ms (media 1.262 ms, sin inferencias estadísticas).
+Evidencia íntegra: `docs/practica11/evidencias/comparacion-03.json`.
+En total se han obtenido y revisado **19 respuestas reales** entre A, B1, B2 y B3.
+
+### Demostración registrada en navegador (10 de diciembre de 2026)
+- **Navegador**: Microsoft Edge `158.0.4370.61` (Chromium Manifest V3), extensión descomprimida desde `frontend-yeray/.output/chrome-mv3`.
+- **Página y caso**: página sintética de tienda servida en `http://127.0.0.1:4173/` con título de producto, párrafo con amenaza/urgencia y solicitud de credenciales, más un `<form>` con campos de tarjeta y contraseña de prueba.
+- **Resultado**: al abrir el popup de Yeray, entrar en el informe y pulsar «Extraer texto de la página actual», se extrajeron únicamente el título y el párrafo (171 caracteres), confirmando la exclusión de `<header>`, `<nav>`, `<footer>` y todos los valores de `<form>`. Al pulsar «Enviar texto a DeepSeek», el backend devolvió las tres señales esperadas con sus citas literales y explicaciones en la tarjeta.
+- **Consola**: **0 warnings y 0 errores/excepciones** en el content script de la página, en el service worker (`background.js`) y en el popup (`popup.html`).
+- **Captura**: `docs/practica11/evidencias/demo-extension-edge.png`.
 
 ### Estado de la extensión
 pnpm compile terminó correctamente con TypeScript.
@@ -195,13 +220,14 @@ Tras instalar y probar la extensión según los pasos indicados, el usuario conf
 | Build backend | Superado |
 | Primera comparación real A/B1 | Completada y revisada |
 | Regresión de B2 | Revisada: tres casos completos y uno parcial |
+| Iteración B3 (regresión + 3 casos nuevos) | Superada: 7/7 casos completos con citas literales |
 | Typecheck y build del frontend | Superados |
-| Prueba interactiva en navegador | Funcionamiento confirmado por el usuario |
+| Prueba interactiva y consola en navegador | Verificada en Edge MV3 (0 warnings, 0 errores; captura registrada) |
 
 ## 8. Riesgos y limitaciones
 | Riesgo | Medida implementada o pendiente |
 |---|---|
-| Alucinaciones y falsos positivos | Evidencias literales y lenguaje orientativo; dos iteraciones evaluadas; persiste una omisión de categoría |
+| Alucinaciones y falsos positivos | Evidencias literales y lenguaje orientativo; tres iteraciones evaluadas (B3 supera 7/7 casos, incluyendo 3 textos nuevos); la muestra sigue siendo sintética y reducida |
 | Prompt injection | Datos separados del system, sin herramientas y restricciones; no garantiza inmunidad |
 | Datos personales visibles | Vista previa y exclusión de campos; anonimización automática completa no implementada |
 | Fallo, cuota o latencia | Timeout, límites de llamadas, sin reintentos y estado unavailable |

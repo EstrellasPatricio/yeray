@@ -6,10 +6,10 @@ Rama: feat/practica-11-ia. Base: main, revisión 97d6e167455e70170aa1d51f44d497d
 - Vista previa editable y envío explícito desde el informe de la extensión.
 - Validación de entrada, salida y pertenencia literal de cada evidencia.
 - Manejo de respuestas inválidas, errores HTTP, timeout y límites locales de consumo.
-- Prompts A, B1 y B2; la aplicación utiliza B2.
-- Experimento reproducible y doce respuestas reales conservadas.
+- Prompts A, B1, B2 y B3; la aplicación utiliza B3.
+- Experimento reproducible y diecinueve respuestas reales conservadas (comparaciones 01, 02 y 03).
 - Memoria: ../Practica11_Yeray.md.
-- La integración se ha probado manualmente y el usuario confirmó que funciona.
+- La integración se ha probado end-to-end en Microsoft Edge MV3 (0 warnings/errores en consola) con captura en evidencias/demo-extension-edge.png.
 
 ## Verificación realizada
 - Backend: pnpm test, 25 pruebas superadas; pnpm build correcto.
@@ -20,10 +20,10 @@ Rama: feat/practica-11-ia. Base: main, revisión 97d6e167455e70170aa1d51f44d497d
 
 ## Pendientes para cerrar la revisión y entrega del equipo
 - [x] Revisar el código y reproducir los comandos de comprobación en otra máquina (verificado el 10/12/2026: backend 25/25 tests + build OK; frontend compile + build OK; revisión de código sin incidencias).
-- [ ] Revisar la memoria frente a los ocho entregables del guion y preparar el formato final que pida el profesor (datos del grupo ya completados en `Practica11_Yeray.md`).
-- [ ] Reproducir la demostración en la extensión y dejar una nota con página/caso, resultado y navegador; añadir capturas si el equipo decide usarlas en la entrega.
-- [ ] Revisar el resultado parcial de B2 y acordar si se entrega documentado como limitación (estado actual) o se mejora la cobertura de categorías y se repite el experimento.
-- [ ] Contrastar con algunos textos nuevos si se quiere sostener una mejora general: los cuatro ejemplos actuales son una muestra pequeña reutilizada para ajustar el prompt.
+- [ ] Revisar la memoria frente a los ocho entregables del guion y preparar el formato final que pida el profesor (datos del grupo, B3 y demostración en navegador ya completados en `Practica11_Yeray.md`).
+- [x] Reproducir la demostración en la extensión y dejar una nota con página/caso, resultado, consola sin warnings/errores y navegador (Edge `158.0.4370.61`, `evidencias/demo-extension-edge.png`).
+- [x] Revisar el resultado parcial de B2 y mejorar la cobertura de categorías con B3 repitiendo el experimento (`evidencias/comparacion-03.json`: 7/7 casos correctos).
+- [x] Contrastar con textos nuevos no usados para ajustar el prompt (`tienda_legitima_envio`, `coaccion_suscripcion` y `navegacion_sin_contexto`: 3/3 correctos).
 - [x] Analizar el solapamiento de cambios de popup y selección de texto con las PR #17 y #9 antes de integrar (ver sección siguiente; pendiente aplicar la resolución cuando se fusionen).
 - [ ] Revisar la descripción final y obtener aprobación del equipo antes de fusionar.
 
