@@ -1,5 +1,12 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { browser } from 'wxt/browser';
+import {
+  createPageReport,
+  fetchPageReports,
+  ReportsApiError,
+  type PageReport,
+  type ReportReason,
+} from './reportsApi';
 import './App.css';
 
 type View = 'home' | 'report' | 'reportForm' | 'history' | 'notifications' | 'settings' | 'account';
@@ -9,16 +16,6 @@ type Language = 'es' | 'en';
 type Theme = 'light' | 'dark';
 type AccountMode = 'signin' | 'create';
 
-type SavedReport = {
-  id: number;
-  domain: string;
-  tags: string[];
-  rating: number;
-  details: string;
-  selectedText: string;
-  when: string;
-};
-
 type HistoryItem = {
   domain: string;
   state: RiskState;
@@ -27,10 +24,10 @@ type HistoryItem = {
 
 const I18N = {
   es: {
-    tagline: 'Protección inteligente', currentPage: 'Página actual', active: 'Activo', pendingTitle: 'Pendiente de análisis', pendingBody: 'Todavía no hay un resultado de seguridad disponible para esta página.', riskTitle: 'Peligro: posible fraude', riskBody: 'Se han detectado señales importantes de riesgo. Se recomienda no continuar.', safeTitle: 'Sin amenazas conocidas', safeBody: 'No se han detectado señales conocidas de riesgo.', protection: 'Nivel de protección', protectionDesc: 'Elige cómo quieres analizar las páginas', agile: 'Ágil', balanced: 'Equilibrado', deep: 'Profundo', agileDesc: 'Reputación del sitio y amenazas críticas.', balancedDesc: 'Reputación web y análisis estructural.', deepDesc: 'Contenido, privacidad y posibles tácticas de engaño.', agileTime: 'menos de 3 s', balancedTime: 'menos de 5 s', deepTime: 'menos de 10 s', defaultMode: 'Predeterminado', checks: 'Comprobaciones', viewReport: 'Ver informe de seguridad', report: 'Reportar', history: 'Historial', back: 'Volver', reportTitle: 'Informe de seguridad', noScore: 'Sin puntuación todavía', demo: 'Resultado de demostración', explanation: 'Explicación del resultado', pendingExplanation: 'Yeray mostrará aquí los resultados cuando termine el análisis.', riskExplanation: 'Se han observado señales que conviene revisar antes de compartir datos o pagar.', safeExplanation: 'Las comprobaciones de demostración no han encontrado señales conocidas de riesgo.', reputation: 'Reputación de URL', thirdParty: 'Reputación de terceros', ai: 'Análisis de contenido e IA', community: 'Reportes comunitarios', cookies: 'Cookies y privacidad', suspicious: 'Elementos sospechosos', pendingCheck: 'Pendiente de análisis', riskCheck: 'Señales de riesgo detectadas', safeCheck: 'Sin alertas conocidas', suspiciousElements: 'Ver elementos sospechosos', hideElements: 'Ocultar elementos', concern1: 'Urgencia difícil de comprobar', concern2: 'Opción promocional seleccionada', concern3: 'Condiciones de renovación poco claras', reportFormTitle: 'Enviar un reporte', reportPrompt: '¿Qué te ha parecido sospechoso?', tagPhishing: 'Suplantación', tagPrice: 'Precio engañoso', tagPrivacy: 'Privacidad o cookies', tagPressure: 'Presión para comprar', tagPayment: 'Pago sospechoso', tagFakeDomain: 'Web o dominio falso', tagDownload: 'Descarga sospechosa', tagOther: 'Otro', selectText: 'Seleccionar texto sospechoso', selectHint: 'Pulsa el botón y selecciona el texto directamente en la página.', selectedText: 'Texto seleccionado', removeSelection: 'Quitar selección', selectionError: 'No se pudo activar la selección en esta página.', dangerRating: 'Peligrosidad de la página', details: 'Detalles', optional: '(opcional)', detailsPlaceholder: 'Describe brevemente lo que viste', evidence: 'Adjuntar evidencia', addImage: 'Añadir captura o imagen', imageFormats: 'PNG, JPG o similar', submit: 'Enviar reporte', reportSent: 'Reporte guardado', reportSaved: 'Tu reporte se ha guardado en esta demostración.', recentActivity: 'Actividad reciente', myReports: 'Mis reportes', noReports: 'Aún no has enviado reportes.', noHistory: 'Todavía no hay actividad.', clearHistory: 'Borrar historial local', historyCleared: 'Historial local borrado.', highRisk: 'Riesgo elevado', noThreats: 'Sin señales conocidas', pending: 'Pendiente', view: 'Ver', notifications: 'Avisos de seguridad', notificationsDesc: 'Avisar si un sitio vuelve a mostrar señales de riesgo.', noNotifications: 'No hay avisos nuevos.', settings: 'Preferencias', language: 'Idioma', appearance: 'Apariencia', light: 'Claro', dark: 'Oscuro', textSize: 'Tamaño del texto', privacy: 'Privacidad', privacyBody: 'Yeray evita analizar campos de contraseñas o tarjetas.', account: 'Cuenta Yeray', accountDemo: 'Acceso de demostración: todavía no se conecta a una cuenta real.', signIn: 'Iniciar sesión', createAccount: 'Crear cuenta', name: 'Nombre', surname: 'Apellidos', email: 'Correo electrónico', password: 'Contraseña', repeatPassword: 'Repetir contraseña', passwordRules: 'La contraseña debe incluir:', min8: 'Mínimo 8 caracteres', uppercase: 'Una mayúscula', lowercase: 'Una minúscula', number: 'Un número', passwordsMatch: 'Las contraseñas coinciden', invalidRegistration: 'Revisa todos los requisitos antes de crear la cuenta.', signInDemo: 'Inicio de sesión preparado para conectarse al backend.', createDemo: 'Datos de registro validados correctamente.',
+    tagline: 'Protección inteligente', currentPage: 'Página actual', active: 'Activo', pendingTitle: 'Pendiente de análisis', pendingBody: 'Todavía no hay un resultado de seguridad disponible para esta página.', riskTitle: 'Peligro: posible fraude', riskBody: 'Se han detectado señales importantes de riesgo. Se recomienda no continuar.', safeTitle: 'Sin amenazas conocidas', safeBody: 'No se han detectado señales conocidas de riesgo.', protection: 'Nivel de protección', protectionDesc: 'Elige cómo quieres analizar las páginas', agile: 'Ágil', balanced: 'Equilibrado', deep: 'Profundo', agileDesc: 'Reputación del sitio y amenazas críticas.', balancedDesc: 'Reputación web y análisis estructural.', deepDesc: 'Contenido, privacidad y posibles tácticas de engaño.', agileTime: 'menos de 3 s', balancedTime: 'menos de 5 s', deepTime: 'menos de 10 s', defaultMode: 'Predeterminado', checks: 'Comprobaciones', viewReport: 'Ver informe de seguridad', report: 'Reportar', history: 'Historial', back: 'Volver', reportTitle: 'Informe de seguridad', noScore: 'Sin puntuación todavía', demo: 'Resultado de demostración', explanation: 'Explicación del resultado', pendingExplanation: 'Yeray mostrará aquí los resultados cuando termine el análisis.', riskExplanation: 'Se han observado señales que conviene revisar antes de compartir datos o pagar.', safeExplanation: 'Las comprobaciones de demostración no han encontrado señales conocidas de riesgo.', reputation: 'Reputación de URL', thirdParty: 'Reputación de terceros', ai: 'Análisis de contenido e IA', community: 'Reportes comunitarios', cookies: 'Cookies y privacidad', suspicious: 'Elementos sospechosos', pendingCheck: 'Pendiente de análisis', riskCheck: 'Señales de riesgo detectadas', safeCheck: 'Sin alertas conocidas', suspiciousElements: 'Ver elementos sospechosos', hideElements: 'Ocultar elementos', concern1: 'Urgencia difícil de comprobar', concern2: 'Opción promocional seleccionada', concern3: 'Condiciones de renovación poco claras', reportFormTitle: 'Enviar un reporte', reportPrompt: '¿Qué te ha parecido sospechoso?', tagPhishing: 'Suplantación', tagPrice: 'Precio engañoso', tagPrivacy: 'Privacidad o cookies', tagPressure: 'Presión para comprar', tagPayment: 'Pago sospechoso', tagFakeDomain: 'Web o dominio falso', tagDownload: 'Descarga sospechosa', tagOther: 'Otro', selectText: 'Seleccionar texto sospechoso', selectHint: 'Pulsa el botón y selecciona el texto directamente en la página.', selectedText: 'Texto seleccionado', removeSelection: 'Quitar selección', selectionError: 'No se pudo activar la selección en esta página.', dangerRating: 'Peligrosidad de la página', details: 'Detalles', optional: '(opcional)', detailsPlaceholder: 'Describe brevemente lo que viste', evidence: 'Adjuntar evidencia', addImage: 'Añadir captura o imagen', imageFormats: 'PNG, JPG o similar', submit: 'Enviar reporte', submitting: 'Enviando reporte...', reportSent: 'Reporte guardado', reportSaved: 'Tu reporte se ha guardado correctamente en el servidor.', reportTargetError: 'Solo puedes reportar páginas web HTTP o HTTPS.', reportRateLimited: 'Has alcanzado el límite de envíos. Espera unos segundos e inténtalo de nuevo.', reportSubmitError: 'No se pudo enviar el reporte. Revisa los datos e inténtalo de nuevo.', reportConnectionError: 'No se pudo conectar con el servidor de Yeray.', recentActivity: 'Actividad reciente', myReports: 'Mis reportes', loadingReports: 'Cargando reportes...', reportsLoadError: 'No se pudieron cargar los reportes guardados.', retry: 'Reintentar', evidenceRefLabel: 'Evidencia', noReports: 'Aún no has enviado reportes.', noHistory: 'Todavía no hay actividad.', clearHistory: 'Borrar historial local', historyCleared: 'Historial local borrado.', highRisk: 'Riesgo elevado', noThreats: 'Sin señales conocidas', pending: 'Pendiente', view: 'Ver', notifications: 'Avisos de seguridad', notificationsDesc: 'Avisar si un sitio vuelve a mostrar señales de riesgo.', noNotifications: 'No hay avisos nuevos.', settings: 'Preferencias', language: 'Idioma', appearance: 'Apariencia', light: 'Claro', dark: 'Oscuro', textSize: 'Tamaño del texto', privacy: 'Privacidad', privacyBody: 'Yeray evita analizar campos de contraseñas o tarjetas.', account: 'Cuenta Yeray', accountDemo: 'Acceso de demostración: todavía no se conecta a una cuenta real.', signIn: 'Iniciar sesión', createAccount: 'Crear cuenta', name: 'Nombre', surname: 'Apellidos', email: 'Correo electrónico', password: 'Contraseña', repeatPassword: 'Repetir contraseña', passwordRules: 'La contraseña debe incluir:', min8: 'Mínimo 8 caracteres', uppercase: 'Una mayúscula', lowercase: 'Una minúscula', number: 'Un número', passwordsMatch: 'Las contraseñas coinciden', invalidRegistration: 'Revisa todos los requisitos antes de crear la cuenta.', signInDemo: 'Inicio de sesión preparado para conectarse al backend.', createDemo: 'Datos de registro validados correctamente.',
   },
   en: {
-    tagline: 'Smart protection', currentPage: 'Current page', active: 'Active', pendingTitle: 'Analysis pending', pendingBody: 'There is no security result available for this page yet.', riskTitle: 'Danger: possible fraud', riskBody: 'Important risk signals were detected. We recommend that you do not continue.', safeTitle: 'No known threats', safeBody: 'No known risk signals were detected.', protection: 'Protection level', protectionDesc: 'Choose how you want pages to be analyzed', agile: 'Agile', balanced: 'Balanced', deep: 'Deep', agileDesc: 'Site reputation and critical threats.', balancedDesc: 'Web reputation and structural analysis.', deepDesc: 'Content, privacy and possible deceptive tactics.', agileTime: 'under 3 sec', balancedTime: 'under 5 sec', deepTime: 'under 10 sec', defaultMode: 'Default', checks: 'Checks', viewReport: 'View security report', report: 'Report', history: 'History', back: 'Back', reportTitle: 'Security report', noScore: 'No score yet', demo: 'Demo result', explanation: 'Why this result', pendingExplanation: 'Yeray will display the results when analysis is complete.', riskExplanation: 'Signals were found that should be reviewed before sharing data or paying.', safeExplanation: 'The demo checks found no known risk signals.', reputation: 'URL reputation', thirdParty: 'Third-party reputation', ai: 'Content and AI analysis', community: 'Community reports', cookies: 'Cookies and privacy', suspicious: 'Suspicious elements', pendingCheck: 'Analysis pending', riskCheck: 'Risk signals detected', safeCheck: 'No known alerts', suspiciousElements: 'View suspicious elements', hideElements: 'Hide elements', concern1: 'Hard-to-verify urgency', concern2: 'Preselected promotion option', concern3: 'Unclear renewal terms', reportFormTitle: 'Send a report', reportPrompt: 'What seemed suspicious?', tagPhishing: 'Impersonation', tagPrice: 'Misleading price', tagPrivacy: 'Privacy or cookies', tagPressure: 'Purchase pressure', tagPayment: 'Suspicious payment', tagFakeDomain: 'Fake website or domain', tagDownload: 'Suspicious download', tagOther: 'Other', selectText: 'Select suspicious text', selectHint: 'Press the button and select the text directly on the page.', selectedText: 'Selected text', removeSelection: 'Remove selection', selectionError: 'Text selection could not be activated on this page.', dangerRating: 'Page risk rating', details: 'Details', optional: '(optional)', detailsPlaceholder: 'Briefly describe what you saw', evidence: 'Attach evidence', addImage: 'Add screenshot or image', imageFormats: 'PNG, JPG or similar', submit: 'Send report', reportSent: 'Report saved', reportSaved: 'Your report was saved in this demo.', recentActivity: 'Recent activity', myReports: 'My reports', noReports: 'You have not sent any reports yet.', noHistory: 'There is no activity yet.', clearHistory: 'Clear local history', historyCleared: 'Local history cleared.', highRisk: 'High risk', noThreats: 'No known signals', pending: 'Pending', view: 'View', notifications: 'Security alerts', notificationsDesc: 'Alert if a site shows risk signals again.', noNotifications: 'There are no new alerts.', settings: 'Preferences', language: 'Language', appearance: 'Appearance', light: 'Light', dark: 'Dark', textSize: 'Text size', privacy: 'Privacy', privacyBody: 'Yeray avoids analyzing password or card fields.', account: 'Yeray account', accountDemo: 'Demo access: this is not connected to a real account yet.', signIn: 'Sign in', createAccount: 'Create account', name: 'First name', surname: 'Last name', email: 'Email address', password: 'Password', repeatPassword: 'Repeat password', passwordRules: 'Password must include:', min8: 'At least 8 characters', uppercase: 'One uppercase letter', lowercase: 'One lowercase letter', number: 'One number', passwordsMatch: 'Passwords match', invalidRegistration: 'Review all requirements before creating the account.', signInDemo: 'Sign-in is prepared to connect to the backend.', createDemo: 'Registration data validated successfully.',
+    tagline: 'Smart protection', currentPage: 'Current page', active: 'Active', pendingTitle: 'Analysis pending', pendingBody: 'There is no security result available for this page yet.', riskTitle: 'Danger: possible fraud', riskBody: 'Important risk signals were detected. We recommend that you do not continue.', safeTitle: 'No known threats', safeBody: 'No known risk signals were detected.', protection: 'Protection level', protectionDesc: 'Choose how you want pages to be analyzed', agile: 'Agile', balanced: 'Balanced', deep: 'Deep', agileDesc: 'Site reputation and critical threats.', balancedDesc: 'Web reputation and structural analysis.', deepDesc: 'Content, privacy and possible deceptive tactics.', agileTime: 'under 3 sec', balancedTime: 'under 5 sec', deepTime: 'under 10 sec', defaultMode: 'Default', checks: 'Checks', viewReport: 'View security report', report: 'Report', history: 'History', back: 'Back', reportTitle: 'Security report', noScore: 'No score yet', demo: 'Demo result', explanation: 'Why this result', pendingExplanation: 'Yeray will display the results when analysis is complete.', riskExplanation: 'Signals were found that should be reviewed before sharing data or paying.', safeExplanation: 'The demo checks found no known risk signals.', reputation: 'URL reputation', thirdParty: 'Third-party reputation', ai: 'Content and AI analysis', community: 'Community reports', cookies: 'Cookies and privacy', suspicious: 'Suspicious elements', pendingCheck: 'Analysis pending', riskCheck: 'Risk signals detected', safeCheck: 'No known alerts', suspiciousElements: 'View suspicious elements', hideElements: 'Hide elements', concern1: 'Hard-to-verify urgency', concern2: 'Preselected promotion option', concern3: 'Unclear renewal terms', reportFormTitle: 'Send a report', reportPrompt: 'What seemed suspicious?', tagPhishing: 'Impersonation', tagPrice: 'Misleading price', tagPrivacy: 'Privacy or cookies', tagPressure: 'Purchase pressure', tagPayment: 'Suspicious payment', tagFakeDomain: 'Fake website or domain', tagDownload: 'Suspicious download', tagOther: 'Other', selectText: 'Select suspicious text', selectHint: 'Press the button and select the text directly on the page.', selectedText: 'Selected text', removeSelection: 'Remove selection', selectionError: 'Text selection could not be activated on this page.', dangerRating: 'Page risk rating', details: 'Details', optional: '(optional)', detailsPlaceholder: 'Briefly describe what you saw', evidence: 'Attach evidence', addImage: 'Add screenshot or image', imageFormats: 'PNG, JPG or similar', submit: 'Send report', submitting: 'Sending report...', reportSent: 'Report saved', reportSaved: 'Your report was saved on the server.', reportTargetError: 'Only HTTP or HTTPS web pages can be reported.', reportRateLimited: 'Rate limit reached. Please wait a few seconds and try again.', reportSubmitError: 'Could not submit the report. Please review the data and try again.', reportConnectionError: 'Could not connect to the Yeray backend server.', recentActivity: 'Recent activity', myReports: 'My reports', loadingReports: 'Loading reports...', reportsLoadError: 'Could not load saved reports.', retry: 'Retry', evidenceRefLabel: 'Evidence', noReports: 'You have not sent any reports yet.', noHistory: 'There is no activity yet.', clearHistory: 'Clear local history', historyCleared: 'Local history cleared.', highRisk: 'High risk', noThreats: 'No known signals', pending: 'Pending', view: 'View', notifications: 'Security alerts', notificationsDesc: 'Alert if a site shows risk signals again.', noNotifications: 'There are no new alerts.', settings: 'Preferences', language: 'Language', appearance: 'Appearance', light: 'Light', dark: 'Dark', textSize: 'Text size', privacy: 'Privacy', privacyBody: 'Yeray avoids analyzing password or card fields.', account: 'Yeray account', accountDemo: 'Demo access: this is not connected to a real account yet.', signIn: 'Sign in', createAccount: 'Create account', name: 'First name', surname: 'Last name', email: 'Email address', password: 'Password', repeatPassword: 'Repeat password', passwordRules: 'Password must include:', min8: 'At least 8 characters', uppercase: 'One uppercase letter', lowercase: 'One lowercase letter', number: 'One number', passwordsMatch: 'Passwords match', invalidRegistration: 'Review all requirements before creating the account.', signInDemo: 'Sign-in is prepared to connect to the backend.', createDemo: 'Registration data validated successfully.',
   },
 } as const;
 
@@ -61,6 +58,7 @@ function App() {
   const [fontScale, setFontScale] = useState(() => Number(localStorage.getItem('yeray-font-scale')) || 1);
   const [notifications, setNotifications] = useState(() => localStorage.getItem('yeray-notifications') !== 'false');
   const [domain, setDomain] = useState('Cargando...');
+  const [pageUrl, setPageUrl] = useState('');
   const [riskState, setRiskState] = useState<RiskState>('pending');
   const [reportDomain, setReportDomain] = useState('');
   const [reportState, setReportState] = useState<RiskState>('pending');
@@ -71,17 +69,17 @@ function App() {
     if (raw) { try { return JSON.parse(raw); } catch {} }
     return [{ domain: 'example.com', state: 'risk', when: 'Hoy' }, { domain: 'tienda-segura.example', state: 'safe', when: 'Ayer' }];
   });
-  const [reports, setReports] = useState<SavedReport[]>(() => {
-    const raw = localStorage.getItem('yeray-reports');
-    if (raw) { try { return JSON.parse(raw); } catch {} }
-    return [];
-  });
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [reports, setReports] = useState<PageReport[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportsError, setReportsError] = useState('');
+  const [selectedTags, setSelectedTags] = useState<ReportReason[]>([]);
   const [selectedText, setSelectedText] = useState('');
   const [selectionError, setSelectionError] = useState('');
   const [rating, setRating] = useState(50);
   const [details, setDetails] = useState('');
   const [imageName, setImageName] = useState('');
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState('');
   const [reportSent, setReportSent] = useState(false);
   const [accountMode, setAccountMode] = useState<AccountMode>('signin');
   const [firstName, setFirstName] = useState('');
@@ -103,10 +101,19 @@ function App() {
       try {
         const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
         if (!tab?.url) return;
-        const currentDomain = new URL(tab.url).hostname.replace(/^www\./, '') || 'Página actual';
+        const parsed = new URL(tab.url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          setPageUrl('');
+          setDomain('Página actual');
+          setRiskState('pending');
+          return;
+        }
+        const currentDomain = parsed.hostname.replace(/^www\./, '') || 'Página actual';
+        setPageUrl(parsed.href);
         setDomain(currentDomain);
         setRiskState(currentDomain === 'example.com' ? 'risk' : 'pending');
       } catch {
+        setPageUrl('');
         setDomain('Página actual');
         setRiskState('pending');
       }
@@ -130,7 +137,29 @@ function App() {
   useEffect(() => { localStorage.setItem('yeray-font-scale', String(fontScale)); }, [fontScale]);
   useEffect(() => { localStorage.setItem('yeray-notifications', String(notifications)); }, [notifications]);
   useEffect(() => { localStorage.setItem('yeray-history', JSON.stringify(history)); }, [history]);
-  useEffect(() => { localStorage.setItem('yeray-reports', JSON.stringify(reports)); }, [reports]);
+
+  const loadReports = useCallback(async () => {
+    setReportsLoading(true);
+    setReportsError('');
+    try {
+      const savedReports = await fetchPageReports();
+      setReports(savedReports);
+    } catch (error) {
+      if (error instanceof ReportsApiError && error.status !== 0) {
+        setReportsError(error.message || t.reportsLoadError);
+      } else {
+        setReportsError(t.reportConnectionError);
+      }
+    } finally {
+      setReportsLoading(false);
+    }
+  }, [t.reportConnectionError, t.reportsLoadError]);
+
+  useEffect(() => {
+    if (view === 'history') {
+      void loadReports();
+    }
+  }, [view, loadReports]);
 
   const modeInfo = {
     agile: { label: t.agile, desc: t.agileDesc, time: t.agileTime, icon: 'bolt' as const, checks: ['reputation', 'thirdParty'] as const },
@@ -161,7 +190,7 @@ function App() {
   };
 
   const resetReportForm = () => {
-    setSelectedTags([]); setSelectionError(''); setRating(50); setDetails(''); setImageName(''); setReportSent(false); setView('reportForm');
+    setSelectedTags([]); setSelectionError(''); setRating(50); setDetails(''); setImageName(''); setReportError(''); setSubmittingReport(false); setReportSent(false); setView('reportForm');
   };
 
   const startSelection = async () => {
@@ -180,13 +209,50 @@ function App() {
   };
 
   const sendReport = async () => {
-    const item: SavedReport = { id: Date.now(), domain, tags: selectedTags, rating, details, selectedText, when: new Date().toLocaleTimeString(language === 'es' ? 'es-ES' : 'en-US', { hour: '2-digit', minute: '2-digit' }) };
-    setReports((current) => [item, ...current]);
-    await browser.storage.local.remove(['yeray-selected-text', 'yeray-selected-domain', 'yeray-selected-url']);
-    setSelectedText(''); setReportSent(true);
+    setReportError('');
+    if (!pageUrl && (domain === 'Cargando...' || domain === 'Página actual')) {
+      setReportError(t.reportTargetError);
+      return;
+    }
+
+    setSubmittingReport(true);
+    try {
+      const created = await createPageReport({
+        ...(pageUrl ? { url: pageUrl } : {}),
+        domain,
+        reasons: selectedTags,
+        rating,
+        ...(selectedText.trim() ? { selectedText: selectedText.trim() } : {}),
+        ...(details.trim() ? { details: details.trim() } : {}),
+        ...(imageName.trim() ? { evidenceRef: imageName.trim() } : {}),
+      });
+
+      setReports((current) => [created, ...current.filter((item) => item.id !== created.id)]);
+      await browser.storage.local.remove(['yeray-selected-text', 'yeray-selected-domain', 'yeray-selected-url']);
+      setSelectedText('');
+      setReportSent(true);
+    } catch (error) {
+      if (error instanceof ReportsApiError) {
+        if (error.status === 429) {
+          setReportError(
+            error.retryAfterSeconds
+              ? `${t.reportRateLimited} (${error.retryAfterSeconds}s)`
+              : t.reportRateLimited,
+          );
+        } else if (error.status === 0) {
+          setReportError(t.reportConnectionError);
+        } else {
+          setReportError(error.message || t.reportSubmitError);
+        }
+      } else {
+        setReportError(t.reportConnectionError);
+      }
+    } finally {
+      setSubmittingReport(false);
+    }
   };
 
-  const toggleTag = (tag: string) => setSelectedTags((current) => current.includes(tag) ? current.filter((x) => x !== tag) : [...current, tag]);
+  const toggleTag = (tag: ReportReason) => setSelectedTags((current) => current.includes(tag) ? current.filter((x) => x !== tag) : [...current, tag]);
 
   const passwordRules = {
     min8: password.length >= 8,
@@ -215,7 +281,7 @@ function App() {
   }
 
   if (view === 'reportForm') {
-    const tags: Array<[string, string]> = [
+    const tags: Array<[ReportReason, string]> = [
       ['phishing', t.tagPhishing],
       ['price', t.tagPrice],
       ['privacy', t.tagPrivacy],
@@ -400,12 +466,19 @@ function App() {
                 </p>
               )}
   
+              {reportError && (
+                <p className="error-box" role="alert">
+                  {reportError}
+                </p>
+              )}
+  
               <button
                 className="primary-button"
                 type="button"
+                disabled={submittingReport}
                 onClick={() => void sendReport()}
               >
-                {t.submit}
+                {submittingReport ? t.submitting : t.submit}
                 <Icon name="next" />
               </button>
             </>
@@ -439,8 +512,39 @@ function App() {
 
   if (view === 'history') {
     const tagLabel = (tag: string) => ({ phishing: t.tagPhishing, price: t.tagPrice, privacy: t.tagPrivacy, pressure: t.tagPressure, payment: t.tagPayment, fakeDomain: t.tagFakeDomain, download: t.tagDownload, other: t.tagOther } as Record<string, string>)[tag] || tag;
+    const formatReportDate = (iso: string) => {
+      const parsed = new Date(iso);
+      if (Number.isNaN(parsed.getTime())) return iso;
+      return parsed.toLocaleString(language === 'es' ? 'es-ES' : 'en-US', { dateStyle: 'short', timeStyle: 'short' });
+    };
     return <Layout><main className="content"><Back /><h2 className="page-heading">{t.history}</h2>{historyMessage && <p className="success-message">{historyMessage}</p>}<h3 className="section-title">{t.recentActivity}</h3>{history.length ? <div className="history-list">{history.map((item, i) => <div className="history-row" key={`${item.domain}-${i}`}><span className={`history-state ${item.state}`}><Icon name={item.state === 'risk' ? 'warning' : item.state === 'safe' ? 'check' : 'clock'} /></span><div><strong>{item.domain}</strong><small>{item.state === 'risk' ? t.highRisk : item.state === 'safe' ? t.noThreats : t.pending} · {item.when}</small></div><button type="button" onClick={() => openReport(item.domain, item.state)}>{t.view}</button></div>)}</div> : <div className="empty-state">{t.noHistory}</div>}
-      <h3 className="section-title">{t.myReports}</h3>{reports.length ? <div className="report-list">{reports.map((item) => <article className="saved-report" key={item.id}><span><Icon name="report" /></span><div><strong>{item.domain}</strong><small>{item.rating}/100 · {item.when}</small>{item.tags.length > 0 && <small>{item.tags.map(tagLabel).join(' · ')}</small>}{item.selectedText && <p>“{item.selectedText}”</p>}{item.details && <p>{item.details}</p>}</div></article>)}</div> : <div className="empty-state">{t.noReports}</div>}
+      <h3 className="section-title">{t.myReports}</h3>
+      {reportsLoading && !reports.length ? (
+        <div className="empty-state">{t.loadingReports}</div>
+      ) : reportsError ? (
+        <>
+          <p className="error-box" role="alert">{reportsError}</p>
+          <button className="outline-button" type="button" onClick={() => void loadReports()}>{t.retry}</button>
+        </>
+      ) : reports.length ? (
+        <div className="report-list">
+          {reports.map((item) => (
+            <article className="saved-report" key={item.id}>
+              <span><Icon name="report" /></span>
+              <div>
+                <strong>{item.domain}</strong>
+                <small>{item.rating}/100 · {formatReportDate(item.createdAt)}</small>
+                {item.reasons.length > 0 && <small>{item.reasons.map(tagLabel).join(' · ')}</small>}
+                {item.selectedText && <p>“{item.selectedText}”</p>}
+                {item.details && <p>{item.details}</p>}
+                {item.evidenceRef && <small className="report-evidence">{t.evidenceRefLabel}: {item.evidenceRef}</small>}
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="empty-state">{t.noReports}</div>
+      )}
       <button className="danger-button" type="button" onClick={() => { setHistory([]); setHistoryMessage(t.historyCleared); }}>{t.clearHistory}</button>
     </main></Layout>;
   }
