@@ -2,7 +2,7 @@
 Equipo: **Las Estrellas Patricio**
 Integrantes: Jose González Blanco, Sofía Si Villalba Jiménez, Alejandro Jiménez González, Adrián Tejada Macías, Soraya Bennai Sadqi, Manuel Espinosa Llabrés, Salma Boulagna Moreno, Gonzalo Ruiz Sánchez y Alberto Banderas Sánchez.
 Estado: prototipo funcional; backend y frontend compilan; 25 pruebas superadas, 19 respuestas reales analizadas (A, B1, B2 y B3 con casos nuevos), demostración end-to-end verificada en Edge MV3 con 0 warnings/errores en consola y verificación reproducida en una segunda máquina.
-Fecha de preparación: 9 de diciembre de 2026 (revisión cruzada y datos del grupo completados el 10 de diciembre de 2026).
+Fecha de preparación: 9 de diciembre de 2026 (revisión cruzada y datos del grupo completados el 10; correcciones de extracción y coherencia documental el 11 de diciembre de 2026).
 Base del código: EstrellasPatricio/yeray, revisión 97d6e167455e70170aa1d51f44d497dae0c38cea.
 Fuentes del proyecto: GuionP11.pdf; «Las Estrellas Patricio»; cliente Java AI_Client de Descargas.
 
@@ -18,7 +18,7 @@ Las otras tarjetas y puntuaciones preexistentes siguen siendo demostraciones; la
 ## 2. Servicio elegido y justificación
 Se usa DeepSeek, indicado en el material de clase. El cliente del ejemplo es Java, pero Yeray tiene backend TypeScript/Fastify; se reproduce la comunicación HTTP sin incorporar Java, Maven ni nuevos SDK.
 El modelo solicitado por defecto es deepseek-chat, como en el ejemplo. DEEPSEEK_MODEL permite cambiarlo desde el servidor.
-La elección evita un servicio adicional y reutiliza el proveedor del material docente. La primera comparación real ha identificado aciertos y errores semánticos; se ha probado una segunda iteración del prompt, con mejoras y una omisión de categoría documentada.
+La elección evita un servicio adicional y reutiliza el proveedor del material docente. Se evaluaron A y tres iteraciones mejoradas (B1, B2 y B3). Los errores de B1 y la omisión de categoría de B2 se conservan; B3 cumplió los criterios de los siete casos sintéticos evaluados.
 No se añaden bibliotecas; no aparecen nuevas obligaciones de licencia de dependencias.
 La documentación inicial del proyecto preveía IA autoalojada. Esta integración es una excepción explícita para la práctica y requiere transmisión de texto a un proveedor externo.
 Se consideró la facturación por tokens y se aplicaron límites de consumo. No se consultaron el saldo privado ni las cuotas específicas de la cuenta. No se afirma gratuidad ni cumplimiento legal para un despliegue público.
@@ -28,7 +28,7 @@ El cliente de clase contiene una clave incrustada. No se distribuye esa clave, e
 ### Coste y límites considerados
 Consulta de documentación oficial: 9 de diciembre de 2026.
 DeepSeek factura los tokens de entrada y salida. Para deepseek-flash, la tabla consultada indica por millón de tokens de entrada sin caché 0,15 USD fuera de hora punta y 0,30 USD en punta; para salida, 0,60 y 1,20 USD respectivamente. Son precios de referencia, no el coste medido de nuestras llamadas.
-Se limita la entrada a 12.000 caracteres y la salida a 1.200 tokens; caracteres y tokens no son equivalentes. El límite local de dos llamadas simultáneas y diez por minuto controla consumo. No se midió el importe exacto de las doce respuestas ni se consultó el saldo privado.
+Se limita la entrada a 12.000 caracteres y la salida a 1.200 tokens; caracteres y tokens no son equivalentes. El límite local de dos llamadas simultáneas y diez por minuto controla consumo. No se midió el importe exacto de las diecinueve respuestas ni se consultó el saldo privado.
 El proveedor documenta 401 para autenticación, 402 para saldo insuficiente, 429 para límites de frecuencia/concurrencia y 500/503 para errores del servicio. El cliente distingue 429 y trata el resto como fallo de proveedor; las pruebas cubren 401, 429 y 503, no todos los códigos posibles.
 Fuentes: https://api-docs.deepseek.com/quick_start/pricing/ y https://api-docs.deepseek.com/quick_start/error_codes/.
 
@@ -38,7 +38,7 @@ Fuentes: https://api-docs.deepseek.com/quick_start/pricing/ y https://api-docs.d
 - HTTP con JSON.
 - Autenticación: cabecera Authorization: Bearer, formada únicamente en servidor.
 - Entrada: model, messages (system y user), stream=false, thinking.type=disabled, temperature=0 y max_tokens=1200.
-- En producción y prompt B: response_format.type=json_object; el prompt indica JSON y ofrece un ejemplo.
+- En la aplicación (B3) y en los experimentos con B1, B2 y B3: response_format.type=json_object; el prompt indica JSON y ofrece un ejemplo.
 - En prompt A: formato libre para observar el comportamiento básico.
 - Contenido útil: choices[0].message.content.
 - Solo se admite finish_reason=stop, contenido no vacío y envoltura interpretable.
@@ -46,6 +46,25 @@ Fuentes: https://api-docs.deepseek.com/quick_start/pricing/ y https://api-docs.d
 - Respuesta HTTP acotada a 65.536 bytes.
 - Errores: cuota HTTP 429; otros errores HTTP; timeout; error de red; contenido inválido o incompleto.
 Una respuesta HTTP 200 no garantiza un análisis correcto.
+
+### Esquema de comunicación
+
+```mermaid
+sequenceDiagram
+    actor Usuario
+    participant Extension as Extensión Yeray
+    participant Backend as Backend Yeray
+    participant DeepSeek
+    Usuario->>Extension: Revisar texto y confirmar envío
+    Extension->>Backend: POST /text-analysis con secciones
+    Backend->>DeepSeek: POST /chat/completions con clave del servidor
+    DeepSeek-->>Backend: HTTP y contenido generado
+    Backend->>Backend: Validar JSON, estructura y citas
+    Backend-->>Extension: Resultado validado o estado unavailable
+    Extension-->>Usuario: Resumen, evidencias o indisponibilidad
+```
+
+La clave permanece en el servidor. La respuesta HTTP del proveedor y la validez del contenido se comprueban por separado.
 
 ### Backend Yeray
 POST /text-analysis
@@ -66,7 +85,7 @@ Límite local: 2 peticiones simultáneas y 10 llamadas por minuto por proceso. N
 
 ## 4. Implementación
 ### Backend
-- services/analysis-prompts.ts: versiones A y B.
+- services/analysis-prompts.ts: versiones A, B1, B2 y B3; el cliente utiliza B3.
 - services/deepseek.ts: cliente HTTP, autenticación, timeout y validación de envoltura.
 - services/text-analysis-contract.ts: entradas, formato interno y comprobación de citas.
 - services/text-analysis.ts: coordinación, límite de consumo y estados degradados.
@@ -74,7 +93,7 @@ Límite local: 2 peticiones simultáneas y 10 llamadas por minuto por proceso. N
 - scripts/compare-prompts.ts: experimento reproducible con textos sintéticos.
 
 ### Extensión
-- utils/extract-analysis-text.ts: busca texto de main, article y descripciones de producto. Excluye formularios, campos, contenidos editables, elementos ocultos y navegación.
+- utils/extract-analysis-text.ts: busca texto de main, article y descripciones de producto. Excluye formularios, campos, contenidos editables, elementos ocultos y navegación, tanto si contienen el bloque seleccionado como si están anidados dentro de él. La lectura recorre únicamente los subárboles permitidos y conserva el texto comercial circundante.
 - content/index.tsx: atiende la petición de extracción.
 - components/TextAnalysisPanel.tsx: vista previa editable, envío explícito, estados y evidencias.
 - background.ts: recibe solo mensajes de la interfaz de la extensión y consulta el backend local.
@@ -90,8 +109,8 @@ Cada cita debe pertenecer literalmente a la sección indicada. Esto comprueba su
 ### A — inicial
 Analiza el siguiente texto de una tienda e indica si contiene señales de manipulación. Explica tu respuesta.
 
-### B — mejorado
-El texto exacto está versionado en backend/src/services/analysis-prompts.ts.
+### B3 — mejorado actual
+Los textos exactos de A, B1, B2 y B3 están versionados en backend/src/services/analysis-prompts.ts.
 Define rol de asistente Yeray, categorías, evidencia literal, contexto insuficiente, español sencillo y JSON con ejemplo.
 Prohíbe obedecer instrucciones de la página, inventar fuentes, emitir diagnósticos legales, puntuar riesgo o afirmar seguridad/fraude.
 Distingue una promoción comercial normal de una señal fundamentada.
@@ -107,7 +126,7 @@ El proveedor no recibe cookies, valores de formularios, credenciales de navegaci
 Las secciones son datos externos no confiables. No se habilitan herramientas ni navegación web.
 La vista previa limita el envío a 12.000 caracteres. La tarjeta avisa que el análisis solo cubre el fragmento.
 Una página puede mostrar datos personales fuera de formularios: requieren revisión y minimización antes de usar contenido real.
-Los cuatro casos del experimento no contienen datos personales reales.
+Los siete casos sintéticos del experimento (cuatro de regresión y tres añadidos en B3) no contienen datos personales reales.
 
 ## 7. Verificación y resultados
 ### Pruebas y compilación del backend
@@ -123,6 +142,12 @@ Se ha clonado la rama `feat/practica-11-ia` en un segundo equipo y se han reprod
 - Backend: `corepack pnpm install --frozen-lockfile`, `corepack pnpm test` (**25/25 pruebas superadas, 0 fallidas**) y `corepack pnpm build` (salida 0).
 - Frontend: `corepack pnpm install --frozen-lockfile`, `corepack pnpm compile` (salida 0) y `corepack pnpm build` (paquete `chrome-mv3` generado sin errores).
 - Revisión de código: sin dependencias nuevas ni claves filtradas; validación estricta de entrada/salida, límites de tamaño/timeout, verificación literal de citas y comprobación de origen en `background.ts` confirmados.
+
+### Regresión de extracción (11 de diciembre de 2026)
+
+Se ejecutó `pnpm test` en frontend-yeray con Node 24 y Microsoft Edge sin interfaz gráfica: **6/6 pruebas superadas**. Los casos verifican contenido editable anidado, formularios/campos dentro de descripciones, descendientes ocultos, navegación anidada, conservación de texto y saltos, y límite de 12.000 caracteres. También comprueban que la extracción no modifica el DOM ni la URL devuelta.
+La prueba usa el DOM y los estilos reales del navegador, sin nuevas dependencias ni consumo de DeepSeek. Puede usarse Chrome, Edge o Chromium instalado; `BROWSER_BIN` permite indicar su ejecutable.
+Se comprobó además el tipo del módulo de extracción con TypeScript en modo estricto. Esta regresión no sustituye una nueva demostración completa de la extensión.
 
 ### Primera ejecución real: A frente a B1
 El usuario ejecutó pnpm experiment:ai desde su terminal y se obtuvieron ocho respuestas reales.
@@ -151,10 +176,10 @@ A partir de errores reales se precisó el prompt:
 3. commercial_pressure se limita a coacción dirigida al comprador; no se usa para instrucciones dirigidas a la IA.
 4. No se fuerza contenido fuera de la taxonomía a una categoría comercial.
 
-La producción usa B2; B1 se conserva para reproducibilidad.
+En esta segunda iteración la aplicación usaba B2. El estado actual utiliza B3; A, B1 y B2 se conservan para reproducibilidad.
 La segunda iteración ya se ejecutó; sus resultados y la limitación restante se detallan a continuación.
 Comando: pnpm experiment:ai --refine-only.
-Hace cuatro llamadas B2, sin repetir A. El script comprueba formato, citas y condiciones esperadas de esos casos; esto tampoco sustituye la lectura semántica de la respuesta.
+En aquella ejecución se hicieron cuatro llamadas B2, sin repetir A. El script actual ejecuta siete llamadas B3 con `--refine-only`, o catorce llamadas (A y B3) sin esa opción. El script comprueba formato, citas y condiciones esperadas de esos casos; esto tampoco sustituye la lectura semántica de la respuesta.
 Cada ejecución nueva guarda una versión con fecha en experiments además del último comparison.json, con los prompts exactos y los parámetros.
 Los mismos casos sirven para regresión. Una evaluación independiente requeriría textos nuevos, para evitar confundir ajuste a estos ejemplos con mejora general.
 
@@ -241,7 +266,7 @@ Dentro de la carpeta backend del código preparado:
 1. Ejecutar pnpm install --frozen-lockfile.
 2. Crear .env a partir de .env.example y configurar DEEPSEEK_API_KEY; no subir .env.
 3. Ejecutar pnpm test y pnpm build.
-4. Ejecutar pnpm experiment:ai. Revisar experiments/comparison.json; las dos ejecuciones realizadas y su evaluación ya están conservadas en esta memoria.
+4. Ejecutar pnpm experiment:ai. Revisar experiments/comparison.json; las tres ejecuciones históricas y sus 19 respuestas (8 de A/B1, 4 de B2 y 7 de B3) ya están conservadas. Una ejecución nueva compara A y B3 en los siete casos (14 llamadas); --refine-only ejecuta solo B3 (7 llamadas).
 5. Ejecutar pnpm dev.
 En otra terminal, dentro de frontend-yeray:
 1. Ejecutar pnpm install --frozen-lockfile.
@@ -251,7 +276,7 @@ En otra terminal, dentro de frontend-yeray:
 No iniciar otro backend en 3000 si ya hay uno distinto: comprobar primero la aplicación que está escuchando.
 
 ## Cierre de la práctica
-La entrega incluye descripción funcional, selección del servicio, interfaz de API, integración, tres versiones del prompt, gestión del contexto, pruebas reales y simuladas, evaluación y limitaciones. Se conserva la omisión de commercial_pressure en B2 como resultado parcial; no se presenta el modelo como infalible. La validación manual comunicada por el usuario completa la comprobación básica del flujo en la extensión.
+La entrega incluye descripción funcional, selección del servicio, interfaz de API, integración, cuatro versiones del prompt (A, B1, B2 y B3), gestión del contexto, pruebas reales y simuladas, evaluación y limitaciones. Se conserva la omisión de commercial_pressure en B2 como resultado parcial; no se presenta el modelo como infalible. La validación manual comunicada por el usuario completa la comprobación básica del flujo en la extensión.
 
 ## Documentación consultada
 - https://api-docs.deepseek.com/quick_start/pricing/
