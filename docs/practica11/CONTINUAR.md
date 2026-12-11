@@ -13,14 +13,16 @@ Rama: feat/practica-11-ia. Base: main, revisión 97d6e167455e70170aa1d51f44d497d
 
 ## Verificación realizada
 - Backend: pnpm test, 25 pruebas superadas; pnpm build correcto.
-- Frontend: pnpm compile y pnpm build correctos.
+- Frontend: pnpm compile y pnpm build correctos en la verificación anterior.
+- Regresión del 11/12/2026: pnpm test, 6/6 pruebas de extracción con DOM real en Edge sin interfaz gráfica; módulo de extracción comprobado con TypeScript estricto. Se excluyen también descendientes editables, formularios, campos, navegación y elementos ocultos.
 - No se añaden dependencias.
-- Las pruebas automatizadas simulan fallos del proveedor. Las doce respuestas de los experimentos sí proceden de llamadas reales.
+- Las pruebas automatizadas simulan fallos del proveedor. Las diecinueve respuestas de los experimentos sí proceden de llamadas reales (8 de A/B1, 4 de B2 y 7 de B3).
 - El funcionamiento manual confirmado no equivale a una batería exhaustiva de pruebas de interfaz.
 
 ## Pendientes para cerrar la revisión y entrega del equipo
 - [x] Revisar el código y reproducir los comandos de comprobación en otra máquina (verificado el 10/12/2026: backend 25/25 tests + build OK; frontend compile + build OK; revisión de código sin incidencias).
-- [ ] Revisar la memoria frente a los ocho entregables del guion y preparar el formato final que pida el profesor (datos del grupo, B3 y demostración en navegador ya completados en `Practica11_Yeray.md`).
+- [x] Revisar la memoria frente a los ocho entregables del guion y corregir las referencias antiguas a B2, recuentos y esquema de comunicación (11/12/2026).
+- [ ] Preparar el formato final que pida el profesor, si requiere uno distinto de la memoria Markdown.
 - [x] Reproducir la demostración en la extensión y dejar una nota con página/caso, resultado, consola sin warnings/errores y navegador (Edge `158.0.4370.61`, `evidencias/demo-extension-edge.png`).
 - [x] Revisar el resultado parcial de B2 y mejorar la cobertura de categorías con B3 repitiendo el experimento (`evidencias/comparacion-03.json`: 7/7 casos correctos).
 - [x] Contrastar con textos nuevos no usados para ajustar el prompt (`tienda_legitima_envio`, `coaccion_suscripcion` y `navegacion_sin_contexto`: 3/3 correctos).
@@ -65,7 +67,10 @@ cd frontend-yeray
 corepack pnpm install --frozen-lockfile
 corepack pnpm compile
 corepack pnpm build
+corepack pnpm test
 ```
+Las pruebas requieren Chrome, Edge o Chromium instalado; configurar `BROWSER_BIN` si su ejecutable no está en una ubicación habitual. No consumen API.
+
 En Chrome/Brave, abrir la gestión de extensiones, activar modo desarrollador y cargar .output/chrome-mv3.
 Abrir y recargar una página HTTP(S); abrir Yeray, entrar en el informe y utilizar Análisis de texto con IA.
 Extraer, revisar y enviar el fragmento. El backend de este prototipo debe escuchar en 127.0.0.1:3000.
@@ -76,9 +81,9 @@ Desde backend, con DEEPSEEK_API_KEY configurada:
 corepack pnpm experiment:ai
 corepack pnpm experiment:ai --refine-only
 ```
-El primer comando ejecuta A y B2; el segundo ejecuta solo B2. Se realizan llamadas facturables.
+El primer comando ejecuta A y B3 sobre siete casos (14 llamadas); el segundo ejecuta solo B3 sobre esos siete casos (7 llamadas). Se realizan llamadas facturables.
 B1 permanece en analysis-prompts.ts y en evidencias/prompts.json; su ejecución original se conserva en comparacion-01.json.
-La segunda ejecución está en comparacion-02.json.
+La segunda ejecución (4 respuestas B2) está en comparacion-02.json. La tercera (7 respuestas B3) está en comparacion-03.json; junto con las 8 respuestas de A/B1 suman 19.
 Los experimentos nuevos guardan la salida en backend/experiments, ignorado por Git. Revisar y copiar únicamente resultados sintéticos pertinentes a docs si se decide versionarlos.
 JSON válido no garantiza clasificación correcta. Leer también el contenido, el contexto y las evidencias.
 
