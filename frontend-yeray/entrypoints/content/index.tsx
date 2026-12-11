@@ -1,3 +1,5 @@
+import { browser } from 'wxt/browser';
+import { extractAnalysisText } from '../../utils/extract-analysis-text';
 import ReactDOM from 'react-dom/client';
 
 import App from './App';
@@ -8,6 +10,13 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
 
   async main(ctx) {
+    const extractListener = (message: unknown) => {
+      if (message && typeof message === 'object' && 'type' in message && message.type === 'YERAY_EXTRACT_ANALYSIS_TEXT') {
+        return Promise.resolve(extractAnalysisText(document));
+      }
+    };
+    browser.runtime.onMessage.addListener(extractListener);
+    ctx.onInvalidated(() => browser.runtime.onMessage.removeListener(extractListener));
     const ui = await createShadowRootUi(ctx, {
       name: 'frontend-yeray-ui',
       position: 'inline',
