@@ -43,11 +43,11 @@ function App() {
       const selectedText = window.getSelection()?.toString().trim() ?? '';
       if (!selectedText) return;
 
-      await browser.storage.local.set({
-        'yeray-selected-text': selectedText,
-        'yeray-selected-domain': domain,
-        'yeray-selected-url': window.location.href,
+      const saved = await browser.runtime.sendMessage({
+        type: 'YERAY_SAVE_SELECTION',
+        text: selectedText.slice(0, 1000),
       });
+      if (!saved) return;
 
       window.getSelection()?.removeAllRanges();
       setSelectionActive(false);

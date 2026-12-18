@@ -24,3 +24,8 @@ web-ext.config.ts
 *.njsproj
 *.sln
 *.sw?
+
+# Configuración local de la extensión
+.env
+.env.*
+!.env.example

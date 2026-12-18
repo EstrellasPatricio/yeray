@@ -3,6 +3,9 @@ import { defineConfig } from 'wxt';
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
+    name: 'Yeray',
+    description: 'Extensión para consultar y reportar indicios de riesgo en tiendas en línea.',
+    host_permissions: ['http://localhost/*', 'http://127.0.0.1/*'],
     permissions: ['activeTab', 'tabs', 'storage'],
     icons: {
       16: 'icon/16.png',
