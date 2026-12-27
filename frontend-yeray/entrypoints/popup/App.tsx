@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { browser } from 'wxt/browser';
 import './App.css';
+import TextAnalysisPanel from '../../components/TextAnalysisPanel';
 
 type View = 'home' | 'report' | 'reportForm' | 'history' | 'notifications' | 'settings' | 'account';
 type Mode = 'agile' | 'balanced' | 'deep';
@@ -139,7 +140,7 @@ function App() {
   };
 
   const checkNames = { reputation: t.reputation, thirdParty: t.thirdParty, ai: t.ai, community: t.community, cookies: t.cookies, suspicious: t.suspicious };
-  const currentChecks = modeInfo[mode].checks;
+  const currentChecks = modeInfo[mode].checks.filter(key => key !== 'ai');
 
   const Header = () => (
     <header className="header">
@@ -208,6 +209,7 @@ function App() {
     return <Layout><main className="content"><Back /><h2 className="page-heading">{t.reportTitle}</h2>
       <section className={`score-card ${reportState}`}><div><strong>{reportDomain || domain}</strong><span className={`state-label ${reportState}`}>{reportState === 'risk' ? t.riskTitle : reportState === 'safe' ? t.safeTitle : t.pendingTitle}</span></div>{score === null ? <strong className="no-score">{t.noScore}</strong> : <div className="score"><strong>{score}</strong><span>/100</span></div>}</section>
       <h3 className="section-title">{t.checks} · {currentChecks.length}</h3>
+      {reportDomain === domain && <TextAnalysisPanel />}
       <div className="check-list">{currentChecks.map((key) => <div className="check-row" key={key}><span className={`check-state ${reportState}`}><Icon name={reportState === 'pending' ? 'clock' : reportState === 'risk' ? 'warning' : 'check'} /></span><div><strong>{checkNames[key]}</strong><small>{reportState === 'pending' ? t.pendingCheck : reportState === 'risk' ? t.riskCheck : t.safeCheck}</small></div></div>)}</div>
       <section className={`explanation ${reportState}`}><strong>{t.explanation}</strong><p>{reportState === 'pending' ? t.pendingExplanation : reportState === 'risk' ? t.riskExplanation : t.safeExplanation}</p></section>
       {reportState === 'risk' && <><button className="outline-button" type="button" onClick={() => setShowSuspicious(!showSuspicious)}><Icon name="eye" />{showSuspicious ? t.hideElements : t.suspiciousElements}</button>{showSuspicious && <div className="concern-list"><div>{t.concern1}</div><div>{t.concern2}</div><div>{t.concern3}</div></div>}</>}

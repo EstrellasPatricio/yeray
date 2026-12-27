@@ -5,11 +5,11 @@
   "description": "",
   "main": "dist/server.js",
   "scripts": {
-    "test": "node --experimental-strip-types --test test/virustotal.test.mjs",
+    "test": "node --import tsx --test test/*.test.mjs src/services/*.test.ts",
     "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
     "build": "tsc",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
-    "start": "node --env-file-if-exists=.env dist/server.js"
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "experiment:ai": "node --env-file-if-exists=.env --experimental-strip-types scripts/compare-prompts.ts"
   },
   "keywords": [],
   "author": "",
