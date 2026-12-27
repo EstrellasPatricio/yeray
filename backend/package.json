@@ -1,0 +1,28 @@
+{
+  "name": "yeray-backend",
+  "version": "1.0.0",
+  "packageManager": "pnpm@10.34.8",
+  "description": "",
+  "main": "dist/server.js",
+  "scripts": {
+    "test": "node --import tsx --test test/*.test.mjs src/services/*.test.ts",
+    "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
+    "build": "tsc",
+    "start": "node --env-file-if-exists=.env dist/server.js",
+    "experiment:ai": "node --env-file-if-exists=.env --experimental-strip-types scripts/compare-prompts.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@fastify/cors": "^11.4.2",
+    "@supabase/supabase-js": "^2.119.0",
+    "fastify": "^5.12.8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

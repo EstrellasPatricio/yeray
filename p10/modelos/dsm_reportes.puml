@@ -1,0 +1,158 @@
+@startuml
+title DSM — Sistema de reportes
+
+top to bottom direction
+skinparam classAttributeIconSize 0
+hide empty members
+
+together {
+  class "Sistema de reportes" as Reportes <<UMLS_DM_Domain>> #FFE0C0
+  class "API de reportes" as API <<UMLS_DM_Asset_Type>> #FFE0C0
+  class "Datos del reporte" as Datos <<UMLS_DM_Asset_Type>> #FFE0C0
+  class "Archivo exportado" as Archivo <<UMLS_DM_Asset_Type>> #FFE0C0
+  class "Veredicto del análisis" as Veredicto <<UMLS_DM_Asset_Type>> #FFE0C0
+}
+
+together {
+  class "Acceso autorizado" as Acceso <<UMLS_RM_Domain_Security_Requirement>> #LightGreen
+  class "Protección de información" as Proteccion <<UMLS_RM_Domain_Security_Requirement>> #LightGreen
+  class "Privacidad del usuario (RGPD)" as Privacidad <<UMLS_RM_Domain_Security_Requirement>> #LightGreen
+  class "Fiabilidad del reporte" as Fiabilidad <<UMLS_RM_Domain_Security_Requirement>> #LightGreen
+  class "Disponibilidad de generación" as Generacion <<UMLS_RM_Domain_Security_Requirement>> #LightGreen
+}
+
+together {
+  class "Confidencialidad" as Confidencialidad <<UMLS_PM_Required_Property>> #LightYellow
+  class "Integridad" as Integridad <<UMLS_PM_Required_Property>> #LightYellow
+  class "Disponibilidad" as Disponibilidad <<UMLS_PM_Required_Property>> #LightYellow
+}
+
+together {
+  class "Divulgación de reportes" as Divulgacion <<UMLS_AM_Threat>> #FF8080
+  class "Alteración del contenido" as Alteracion <<UMLS_AM_Threat>> #FF8080
+  class "Manipulación del veredicto" as ManipVeredicto <<UMLS_AM_Threat>> #FF8080
+  class "Agotamiento de recursos" as Agotamiento <<UMLS_AM_Threat>> #FF8080
+}
+
+together {
+  class "Manipular el identificador de un reporte" as ManipularID <<UMLS_AM_Attack>> #FF8080
+  class "Inyectar contenido en la generación" as Inyeccion <<UMLS_AM_Attack>> #FF8080
+  class "Ocultar instrucciones para la IA en la página analizada" as PromptInjection <<UMLS_AM_Attack>> #FF8080
+  class "Solicitar exportaciones masivas" as Exportaciones <<UMLS_AM_Attack>> #FF8080
+  class "Solicitar análisis masivos" as AnalisisMasivos <<UMLS_AM_Attack>> #FF8080
+}
+
+together {
+  class "Autorización por recurso" as Autorizacion <<UMLS_SM_Security_Pattern>> #Orange
+  class "Identificadores no predecibles" as IdsNoPredecibles <<UMLS_SM_Security_Pattern>> #Orange
+  class "Minimización de datos" as Minimizacion <<UMLS_SM_Security_Pattern>> #Orange
+  class "Validación y codificación de contenido" as Validacion <<UMLS_SM_Security_Pattern>> #Orange
+  class "Aislamiento del contenido analizado" as Aislamiento <<UMLS_SM_Security_Pattern>> #Orange
+  class "Límites de generación" as Limites <<UMLS_SM_Security_Pattern>> #Orange
+  class "Caché de resultados" as Cache <<UMLS_SM_Security_Pattern>> #Orange
+}
+
+' Dominio -> activos
+Reportes -- API : manages
+Reportes -- Datos : manages
+Reportes -- Archivo : manages
+Reportes -- Veredicto : manages
+
+' Activos -> requisitos
+API -down- Acceso : requires
+API -down- Generacion : requires
+Datos -down- Proteccion : requires
+Datos -down- Privacidad : requires
+Datos -down- Fiabilidad : requires
+Archivo -down- Proteccion : requires
+Veredicto -down- Fiabilidad : requires
+
+' Requisitos -> propiedades
+Acceso -down- Confidencialidad : mandates
+Proteccion -down- Confidencialidad : mandates
+Privacidad -down- Confidencialidad : mandates
+Fiabilidad -down- Integridad : mandates
+Generacion -down- Disponibilidad : mandates
+
+' Amenazas -> propiedades
+Divulgacion -up- Confidencialidad : threatens
+Alteracion -up- Integridad : threatens
+ManipVeredicto -up- Integridad : threatens
+Agotamiento -up- Disponibilidad : threatens
+
+' Ataques -> amenazas
+ManipularID -up- Divulgacion : materializes
+Inyeccion -up- Alteracion : materializes
+PromptInjection -up- ManipVeredicto : materializes
+Exportaciones -up- Agotamiento : materializes
+AnalisisMasivos -up- Agotamiento : materializes
+
+' Patrones -> ataques / amenazas
+Autorizacion -up- ManipularID : prevents
+IdsNoPredecibles -up- ManipularID : prevents
+Minimizacion -up- Divulgacion : prevents
+Validacion -up- Inyeccion : prevents
+Aislamiento -up- PromptInjection : prevents
+Limites -up- Exportaciones : prevents
+Limites -up- AnalisisMasivos : prevents
+Cache -up- AnalisisMasivos : prevents
+
+' Patrones -> propiedades
+Autorizacion -up- Confidencialidad : supports
+IdsNoPredecibles -up- Confidencialidad : supports
+Minimizacion -up- Confidencialidad : supports
+Validacion -up- Integridad : supports
+Aislamiento -up- Integridad : supports
+Limites -up- Disponibilidad : supports
+Cache -up- Disponibilidad : supports
+
+note bottom of Autorizacion
+  Comprobar permisos sobre el reporte
+  y sus datos al consultar y descargar.
+  Los análisis hechos sin sesión no se
+  pueden consultar por identificador.
+end note
+
+note bottom of IdsNoPredecibles
+  Usar UUID en lugar de ids secuenciales
+  para que no se puedan enumerar reportes.
+end note
+
+note bottom of Minimizacion
+  Guardar URLs sin query string ni fragmento
+  e incluir en el reporte solo lo necesario.
+end note
+
+note bottom of Validacion
+  Validar filtros y codificar contenido
+  según el formato de exportación: escapar
+  HTML y neutralizar fórmulas en CSV/Excel.
+  Aplica también al texto de la página
+  analizada y a los comentarios de reseñas.
+end note
+
+note bottom of Aislamiento
+  Tratar el texto de la página como datos,
+  nunca como instrucciones para la IA.
+  La IA por sí sola no puede rebajar un
+  riesgo detectado por otras fuentes.
+end note
+
+note bottom of Limites
+  Limitar frecuencia, volumen de datos,
+  tiempo y generaciones simultáneas.
+end note
+
+note bottom of Cache
+  Reutilizar análisis recientes de la misma
+  URL para no consumir cuota de VirusTotal
+  ni del servicio de IA.
+end note
+
+legend bottom
+  Modelo propuesto para generación, consulta
+  y descarga de reportes.
+  "prevents" representa el objetivo del control.
+endlegend
+
+@enduml
