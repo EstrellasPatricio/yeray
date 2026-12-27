@@ -3,6 +3,7 @@
   "compilerOptions": {
     // File Layout
     "rootDir": "./src",
+    "rewriteRelativeImportExtensions": true,
     "outDir": "./dist",
 
     // Environment Settings

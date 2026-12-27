@@ -4,6 +4,7 @@ import { authRoutes } from './controllers/auth.controller.js';
 import { pingRoutes } from './controllers/ping.controller.js';
 import { reportsRoutes } from './controllers/reports.controller.js';
 import { reputationRoutes } from './controllers/reputation.controller.js';
+import { textAnalysisRoutes } from './controllers/text-analysis.controller.js';
 import { SupabaseReportsRepository, type ReportsRepository } from './repositories/reports.repository.js';
 import {
     SupabaseAuthService,
@@ -86,6 +87,7 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
 
     await fastify.register(pingRoutes);
     await fastify.register(reputationRoutes, { cache: reputationCache });
+    await fastify.register(textAnalysisRoutes);
     await fastify.register(authRoutes, { authService, authVerifier });
     await fastify.register(reportsRoutes, { reportsService, authVerifier });
 
