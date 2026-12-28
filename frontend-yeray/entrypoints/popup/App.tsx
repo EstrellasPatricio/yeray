@@ -1,14 +1,14 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { browser } from 'wxt/browser';
-import './App.css';
+import { AccountView } from '@/components/account/AccountView';
 import TextAnalysisPanel from '../../components/TextAnalysisPanel';
+import './App.css';
 
 type View = 'home' | 'report' | 'reportForm' | 'history' | 'notifications' | 'settings' | 'account';
 type Mode = 'agile' | 'balanced' | 'deep';
 type RiskState = 'pending' | 'risk' | 'safe';
 type Language = 'es' | 'en';
 type Theme = 'light' | 'dark';
-type AccountMode = 'signin' | 'create';
 
 type SavedReport = {
   id: number;
@@ -85,13 +85,6 @@ function App() {
   const [details, setDetails] = useState('');
   const [imageName, setImageName] = useState('');
   const [reportSent, setReportSent] = useState(false);
-  const [accountMode, setAccountMode] = useState<AccountMode>('signin');
-  const [firstName, setFirstName] = useState('');
-  const [surname, setSurname] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [repeatPassword, setRepeatPassword] = useState('');
-  const [accountMessage, setAccountMessage] = useState('');
 
   const t = I18N[language];
   const isValidMode = (value: string): value is Mode => ['agile', 'balanced', 'deep'].includes(value);
@@ -188,21 +181,6 @@ function App() {
   };
 
   const toggleTag = (tag: string) => setSelectedTags((current) => current.includes(tag) ? current.filter((x) => x !== tag) : [...current, tag]);
-
-  const passwordRules = {
-    min8: password.length >= 8,
-    uppercase: /[A-Z]/.test(password),
-    lowercase: /[a-z]/.test(password),
-    number: /\d/.test(password),
-    match: password.length > 0 && password === repeatPassword,
-  };
-
-  const handleAccount = (event: FormEvent) => {
-    event.preventDefault();
-    if (accountMode === 'signin') { setAccountMessage(t.signInDemo); return; }
-    const valid = firstName.trim() && surname.trim() && email.trim() && Object.values(passwordRules).every(Boolean);
-    setAccountMessage(valid ? t.createDemo : t.invalidRegistration);
-  };
 
   if (view === 'report') {
     const score = reportState === 'risk' ? 91 : reportState === 'safe' ? 8 : null;
@@ -452,8 +430,14 @@ function App() {
   }
 
   if (view === 'account') {
-    const creating = accountMode === 'create';
-    return <Layout><main className="content"><Back /><h2 className="page-heading">{t.account}</h2><section className="page-card"><p>{t.accountDemo}</p></section><div className="account-tabs"><button className={!creating ? 'active' : ''} type="button" onClick={() => { setAccountMode('signin'); setAccountMessage(''); }}>{t.signIn}</button><button className={creating ? 'active' : ''} type="button" onClick={() => { setAccountMode('create'); setAccountMessage(''); }}>{t.createAccount}</button></div><form className="account-form" onSubmit={handleAccount}>{creating && <div className="name-grid"><label>{t.name}<input required value={firstName} onChange={(e) => setFirstName(e.target.value)} /></label><label>{t.surname}<input required value={surname} onChange={(e) => setSurname(e.target.value)} /></label></div>}<label>{t.email}<input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label><label>{t.password}<input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>{creating && <><label>{t.repeatPassword}<input type="password" required value={repeatPassword} onChange={(e) => setRepeatPassword(e.target.value)} /></label><div className="password-rules"><strong>{t.passwordRules}</strong>{[[passwordRules.min8, t.min8], [passwordRules.uppercase, t.uppercase], [passwordRules.lowercase, t.lowercase], [passwordRules.number, t.number], [passwordRules.match, t.passwordsMatch]].map(([ok, label]) => <span className={ok ? 'ok' : ''} key={String(label)}>{ok ? '✓' : '○'} {String(label)}</span>)}</div></>}<button className="primary-button" type="submit">{creating ? t.createAccount : t.signIn}</button></form>{accountMessage && <p className="success-message">{accountMessage}</p>}</main></Layout>;
+    return (
+      <Layout>
+        <main className="content account-section">
+          <Back />
+          <AccountView />
+        </main>
+      </Layout>
+    );
   }
 
   return <Layout><main className="content"><section className="site-card"><span className="site-icon"><Icon name="globe" /></span><div><small>{t.currentPage}</small><strong>{domain}</strong></div><span className="active-badge">{t.active}</span></section>{riskState === 'risk' ? <section className="notice risk"><Icon name="warning" /><div><strong>{t.riskTitle}</strong><p>{t.riskBody}</p><small>{t.demo}</small></div></section> : riskState === 'safe' ? <section className="notice safe"><Icon name="check" /><div><strong>{t.safeTitle}</strong><p>{t.safeBody}</p></div></section> : <section className="notice pending"><Icon name="clock" /><div><strong>{t.pendingTitle}</strong><p>{t.pendingBody}</p></div></section>}
