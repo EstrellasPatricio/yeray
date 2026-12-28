@@ -1,13 +1,15 @@
 {
   "name": "yeray-backend",
   "version": "1.0.0",
+  "packageManager": "pnpm@10.34.8",
   "description": "",
   "main": "dist/server.js",
   "scripts": {
+    "test": "node --import tsx --test test/*.test.mjs \"test/**/*.test.ts\" src/services/*.test.ts",
     "dev": "tsx watch --env-file-if-exists=.env src/server.ts",
     "build": "tsc",
     "start": "node --env-file-if-exists=.env dist/server.js",
-    "test": "node --import tsx --test \"test/**/*.test.ts\""
+    "experiment:ai": "node --env-file-if-exists=.env --experimental-strip-types scripts/compare-prompts.ts"
   },
   "keywords": [],
   "author": "",

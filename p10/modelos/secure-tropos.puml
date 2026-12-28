@@ -1,0 +1,153 @@
+@startuml
+title Modelo Secure Tropos — Módulo de Reporte de Páginas (Yeray)
+
+left to right direction
+
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam linetype polyline
+skinparam nodesep 22
+skinparam ranksep 90
+skinparam dpi 150
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam defaultTextAlignment center
+
+skinparam package {
+  BackgroundColor #FAFAFA
+  BorderColor #B0BEC5
+  FontColor #263238
+  FontStyle bold
+  FontSize 13
+}
+
+skinparam usecase {
+  BorderColor #455A64
+  BorderThickness 1.3
+  FontColor #1A1A1A
+  FontSize 11
+}
+
+skinparam actor {
+  BorderColor #37474F
+  BackgroundColor #ECEFF1
+  FontColor #1A1A1A
+  FontStyle bold
+}
+
+skinparam arrow {
+  Color #455A64
+  FontColor #37474F
+  FontSize 10
+  Thickness 1.2
+}
+
+' ============================================================
+' COLUMNA 1: PARTES INTERESADAS (STAKEHOLDERS)
+' ============================================================
+package "1. Partes Interesadas" as P_Actors #F4F7FA {
+  actor "USUARIO" as Usuario <<Agent>>
+  actor "DESARROLLADOR" as Desarrollador <<Agent>>
+  actor "IA" as IA <<Agent>>
+}
+
+' ============================================================
+' COLUMNA 2: OBJETIVOS LEGÍTIMOS (GOALS)
+' ============================================================
+package "2. Objetivos Legítimos" as P_Goals #EEF6FC {
+  usecase "Mantener su privacidad\nal enviar un reporte" as G_Privacidad <<Goal>> #D6EAF8
+  usecase "Consultar su historial\nde reportes" as G_Historial <<Goal>> #D6EAF8
+  usecase "Enviar el reporte" as G_Enviar <<Goal>> #D6EAF8
+  usecase "Enriquecer el catálogo\nde la extensión" as G_Enriquecer <<Goal>> #D6EAF8
+  usecase "Garantizar la fiabilidad\nde la extensión" as G_Fiabilidad <<Goal>> #D6EAF8
+  usecase "Evaluar las URLs\nreportadas" as G_Evaluar <<Goal>> #D6EAF8
+}
+
+' ============================================================
+' COLUMNA 3: SISTEMA A DESARROLLAR (SUD)
+' ============================================================
+package "3. Sistema (SUD)" as P_SUD #FFF8F0 {
+  usecase "MÓDULO DE REPORTE\nDE PÁGINAS" as SUD <<SUD>> #FFD8A8
+}
+
+' ============================================================
+' COLUMNA 4: OBJETIVOS DE SEGURIDAD / MITIGACIÓN
+' ============================================================
+package "4. Objetivos de Seguridad" as P_Mit #F1F8E9 {
+  usecase "Proteger privacidad del usuario\ny aislar acceso a su historial" as MM_Privacidad <<Mitigation Measure>> #C8E6C9
+  usecase "Requerir sesión iniciada y\nasociar reporte al usuario" as MM_Auth <<Mitigation Measure>> #C8E6C9
+  usecase "Limitar envíos por usuario\n(1/min, 5/h, 10/día configurables)" as MM_RateLimit <<Mitigation Measure>> #C8E6C9
+  usecase "Validar campos, datos e imágenes\nantes de guardar el reporte" as MM_Validacion <<Mitigation Measure>> #C8E6C9
+  usecase "Sanitizar entradas y aislar\ndatos del prompt de la IA" as MM_PromptDef <<Mitigation Measure>> #C8E6C9
+}
+
+' ============================================================
+' COLUMNA 5: AMENAZAS (A EVITAR) Y ACTOR MALICIOSO
+' ============================================================
+package "5. Amenazas (a evitar)" as P_Threats #FFF5F5 {
+  usecase "Saturar el servicio" as MG_Saturar <<Malicious Goal>> #FFCDD2
+  usecase "Envenenar BDD" as MG_Envenenar <<Malicious Goal>> #FFCDD2
+  usecase "Inyección de prompts" as MG_PromptInj <<Malicious Goal>> #FFCDD2
+}
+
+package "6. Actor Malicioso" as P_MalActor #FFEBEE {
+  actor "Hacker" as Hacker <<Malicious Agent>> #EF9A9A
+}
+
+' ============================================================
+' FLUJO IZQUIERDA -> DERECHA (sin saltos desordenados)
+' ============================================================
+
+' Col 1 -> Col 2: Actores tienen objetivos
+Usuario --> G_Privacidad : <<has>>
+Usuario --> G_Historial : <<has>>
+Usuario --> G_Enviar : <<has>>
+Desarrollador --> G_Enriquecer : <<has>>
+Desarrollador --> G_Fiabilidad : <<has>>
+IA --> G_Evaluar : <<has>>
+
+' Dependencia del desarrollador hacia el usuario (del .vpp de Manu)
+G_Enriquecer .left.> Usuario : <<depends>>
+
+' Col 2 -> Col 3: Dependencias con el SUD
+G_Privacidad ..> SUD : <<depends>>
+G_Historial ..> SUD : <<depends>>
+G_Enviar ..> SUD : <<depends>>
+G_Fiabilidad ..> SUD : <<depends>>
+SUD .left.> G_Evaluar : <<depends>>
+
+' Col 3 -> Col 4: Medidas de seguridad requeridas por el SUD
+SUD --> MM_Privacidad : <<requires>>
+SUD --> MM_Auth : <<requires>>
+SUD --> MM_RateLimit : <<requires>>
+SUD --> MM_Validacion : <<requires>>
+SUD --> MM_PromptDef : <<requires>>
+
+' Col 4 -> Col 5: Mitigación de objetivos maliciosos
+MM_Auth -[#2E7D32]-> MG_Saturar : <<mitigates>>
+MM_RateLimit -[#2E7D32]-> MG_Saturar : <<mitigates>>
+MM_Validacion -[#2E7D32]-> MG_Envenenar : <<mitigates>>
+MM_PromptDef -[#2E7D32]-> MG_PromptInj : <<mitigates>>
+
+' Col 5 -> Col 3/2: Amenazas (<<threatens>>)
+MG_Saturar -[#C62828,dashed]-> SUD : <<threatens>>
+MG_Envenenar -[#C62828,dashed]-> G_Fiabilidad : <<threatens>>
+MG_PromptInj -[#C62828,dashed]-> G_Evaluar : <<threatens>>
+
+' Col 5 <- Col 6: Actor malicioso tiene objetivos maliciosos
+MG_Saturar <-- Hacker : <<has>>
+MG_Envenenar <-- Hacker : <<has>>
+MG_PromptInj <-- Hacker : <<has>>
+
+' ============================================================
+' LEYENDA FORMAL Y ALCANCE ACORDADO
+' ============================================================
+legend bottom
+  |= Estereotipo |= Rol en el modelo Secure Tropos (Perfil ITIS-UMA) |
+  | <#D6EAF8> <<Goal>> | Objetivo legítimo perseguido por un <<Agent>> |
+  | <#FFD8A8> <<SUD>> | Sistema a desarrollar: flujo completo de reporte (sesión iniciada, URL, motivos, descripción, texto, imágenes, historial y límites configurables 1/min, 5/h, 10/día) |
+  | <#C8E6C9> <<Mitigation Measure>> | Objetivo de seguridad requerido por el SUD para proteger la privacidad y mitigar amenazas |
+  | <#FFCDD2> <<Malicious Goal>> | Amenaza de un <<Malicious Agent>> que el sistema debe evitar (NO es un requisito funcional a satisfacer) |
+end legend
+
+@enduml
