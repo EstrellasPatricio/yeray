@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
-import { getApiBaseUrl, minimizeBrowserUrl } from '../utils/api';
+import { getApiBaseUrl, getStoredSession, minimizeBrowserUrl } from '../utils/api';
+import { completeDraftSelection, reportDraftKey, reportDraftKeys, type ReportDraft } from '../utils/report-draft';
 
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message, sender) => {
@@ -13,18 +14,30 @@ export default defineBackground(() => {
 
     if (
       message.type !== 'YERAY_SAVE_SELECTION' ||
-      typeof message.text !== 'string' || sender.frameId !== 0 || !sender.url
+      sender.frameId !== 0 || sender.tab?.id == null || !sender.url
     ) return;
+    return saveSelection(sender.tab.id, sender.url, message.selectionId, message.text);
+  });
 
-    const page = minimizeBrowserUrl(sender.url);
-    const text = message.text.trim().slice(0, 1000);
-    if (!page || !text) return;
-    return browser.storage.session.set({
-      'yeray-selected-text': text,
-      'yeray-selected-url': page.url,
-    }).then(() => true);
+  browser.tabs.onRemoved.addListener((tabId) => {
+    void browser.storage.session.get(null).then(async (stored) => {
+      const keys = reportDraftKeys(stored, tabId);
+      if (keys.length) await browser.storage.session.remove(keys);
+    }).catch(() => undefined);
   });
 });
+
+async function saveSelection(tabId: number, url: string, selectionId: unknown, text: unknown) {
+  if (!minimizeBrowserUrl(url)) return false;
+  const key = await reportDraftKey(tabId, url);
+  if (!key) return false;
+  const ownerId = (await getStoredSession())?.user.id ?? null;
+  const stored = await browser.storage.session.get(key);
+  const completed = completeDraftSelection(stored[key] as ReportDraft | undefined, ownerId, selectionId, text);
+  if (!completed) return false;
+  await browser.storage.session.set({ [key]: completed });
+  return true;
+}
 
 async function analyze(text: unknown) {
     if (typeof text !== 'string' || !text.trim() || text.length > 12000) {

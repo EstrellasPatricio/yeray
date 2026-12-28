@@ -18,6 +18,7 @@ import {
 } from '../../utils/api';
 import './App.css';
 import TextAnalysisPanel from '../../components/TextAnalysisPanel';
+import { reportDraftKey, reportDraftKeys, type ReportDraft } from '../../utils/report-draft';
 
 type View = 'home' | 'report' | 'reportForm' | 'history' | 'notifications' | 'settings' | 'account';
 type Mode = 'agile' | 'balanced' | 'deep';
@@ -70,6 +71,12 @@ function Icon({ name }: { name: 'shield' | 'bell' | 'settings' | 'user' | 'clock
   return <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</g></svg>;
 }
 
+async function clearReportDrafts() {
+  const stored = await browser.storage.session.get(null);
+  const keys = reportDraftKeys(stored);
+  if (keys.length) await browser.storage.session.remove(keys);
+}
+
 function App() {
   const [view, setView] = useState<View>('home');
   const [mode, setMode] = useState<Mode>(() => (localStorage.getItem('yeray-mode') as Mode) || 'balanced');
@@ -79,6 +86,7 @@ function App() {
   const [notifications, setNotifications] = useState(() => localStorage.getItem('yeray-notifications') !== 'false');
   const [domain, setDomain] = useState('Cargando...');
   const [currentUrl, setCurrentUrl] = useState<string | null>(null);
+  const [draftKey, setDraftKey] = useState<string | null>(null);
   const [riskState, setRiskState] = useState<RiskState>('pending');
   const [reportDomain, setReportDomain] = useState('');
   const [reportState, setReportState] = useState<RiskState>('pending');
@@ -127,7 +135,12 @@ function App() {
 
   useEffect(() => {
     localStorage.removeItem('yeray-reports');
-    void browser.storage.local.remove(['yeray-selected-text', 'yeray-selected-domain', 'yeray-selected-url']);
+    // Las versiones anteriores guardaban selecciones/borradores en almacenamiento persistente.
+    void browser.storage.local.get(null).then(stored => browser.storage.local.remove([
+      'yeray-selected-text', 'yeray-selected-domain', 'yeray-selected-url',
+      ...reportDraftKeys(stored),
+    ])).catch(() => undefined);
+    void browser.storage.session.remove(['yeray-selected-text', 'yeray-selected-url']);
     void getStoredSession().then((stored) => {
       if (stored) {
         activeToken.current = stored.accessToken;
@@ -140,12 +153,27 @@ function App() {
     const loadTab = async () => {
       try {
         const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-        if (!tab?.url) return;
+        if (!tab?.url || tab.id == null) return;
         const minimized = minimizeBrowserUrl(tab.url);
         if (minimized) {
           setDomain(minimized.domain);
           setCurrentUrl(minimized.url);
           setRiskState(minimized.domain === 'example.com' ? 'risk' : 'pending');
+          const key = await reportDraftKey(tab.id, tab.url);
+          if (!key) return;
+          setDraftKey(key);
+          const stored = await browser.storage.session.get(key);
+          const draft = stored[key] as ReportDraft | undefined;
+          const ownerId = (await getStoredSession())?.user.id ?? null;
+          if (draft && draft.ownerId === ownerId) {
+            setDetails(draft.details);
+            setSelectedTags(draft.tags);
+            setRating(draft.rating);
+            setSelectedText(draft.selectedText);
+            setEvidence(draft.evidence);
+            setImageName(draft.evidence?.fileName ?? '');
+            if (draft.resume) setView('reportForm');
+          }
           return;
         }
         const currentDomain = new URL(tab.url).hostname.replace(/^www\./, '') || 'Página actual';
@@ -160,18 +188,6 @@ function App() {
     };
     void loadTab();
   }, []);
-
-  useEffect(() => {
-    const loadSelection = async () => {
-      const stored = await browser.storage.session.get(['yeray-selected-text', 'yeray-selected-url']);
-      if (currentUrl && stored['yeray-selected-url'] === currentUrl && typeof stored['yeray-selected-text'] === 'string') {
-        setSelectedText(stored['yeray-selected-text']);
-      } else {
-        setSelectedText('');
-      }
-    };
-    if (currentUrl) void loadSelection();
-  }, [currentUrl, view]);
 
   const loadReportsFromServer = useCallback(async (activeSession: AuthSession | null) => {
     const requestId = ++reportRequest.current;
@@ -191,9 +207,16 @@ function App() {
       if (reportRequest.current !== requestId || activeToken.current !== activeSession.accessToken) return;
       if (error instanceof ApiError && error.status === 401) {
         await clearStoredSession();
+        await clearReportDrafts();
         activeToken.current = null;
         setSession(null);
         setReports([]);
+        setSelectedTags([]);
+        setRating(50);
+        setDetails('');
+        setSelectedText('');
+        setEvidence(null);
+        setImageName('');
         setReportsError(t.reportsAuthHint);
       } else {
         setReportsError(t.reportsLoadError);
@@ -245,25 +268,35 @@ function App() {
   };
 
   const resetReportForm = () => {
-    setSelectedTags([]);
     setSelectionError('');
-    setRating(50);
-    setDetails('');
-    setImageName('');
-    setEvidence(null);
     setReportError('');
     setReportSent(false);
     setView('reportForm');
   };
 
+  const currentDraft = (selectionId?: string): ReportDraft => ({
+    ownerId: session?.user.id ?? null,
+    details,
+    tags: selectedTags,
+    rating,
+    selectedText,
+    evidence,
+    resume: true,
+    ...(selectionId ? { selectionId } : {}),
+  });
+
   const startSelection = async () => {
     try {
       setSelectionError('');
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-      if (!tab?.id) throw new Error('No active tab');
-      await browser.storage.session.remove(['yeray-selected-text', 'yeray-selected-url']);
-      setSelectedText('');
-      await browser.tabs.sendMessage(tab.id, { type: 'YERAY_START_TEXT_SELECTION' });
+      if (tab?.id == null || !tab.url || !draftKey ||
+          await reportDraftKey(tab.id, tab.url) !== draftKey) throw new Error('Page changed');
+      const selectionId = crypto.randomUUID();
+      await browser.storage.session.set({ [draftKey]: currentDraft(selectionId) });
+      const started = await browser.tabs.sendMessage(tab.id, {
+        type: 'YERAY_START_TEXT_SELECTION', selectionId, expectedUrl: tab.url,
+      }, { frameId: 0 });
+      if (!started) throw new Error('Page changed');
       window.close();
     } catch (error) {
       console.error(error);
@@ -298,7 +331,7 @@ function App() {
       setReportError(t.reportAuthRequired);
       return;
     }
-    if (!currentUrl) {
+    if (!currentUrl || !draftKey) {
       setReportError(t.reportInvalidUrl);
       return;
     }
@@ -309,6 +342,11 @@ function App() {
 
     setSubmittingReport(true);
     try {
+      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+      if (tab?.id == null || !tab.url || await reportDraftKey(tab.id, tab.url) !== draftKey) {
+        setReportError(t.reportInvalidUrl);
+        return;
+      }
       const saved = await createReport(session.accessToken, {
         url: currentUrl,
         tags: selectedTags,
@@ -319,8 +357,11 @@ function App() {
       });
       if (activeToken.current !== session.accessToken) return;
       setReports((current) => [saved, ...current]);
-      await browser.storage.session.remove(['yeray-selected-text', 'yeray-selected-url']);
+      await browser.storage.session.remove(draftKey);
       setSelectedText('');
+      setSelectedTags([]);
+      setRating(50);
+      setDetails('');
       setEvidence(null);
       setImageName('');
       setReportSent(true);
@@ -329,9 +370,16 @@ function App() {
       if (error instanceof ApiError) {
         if (error.status === 401) {
           await clearStoredSession();
+          await clearReportDrafts();
           activeToken.current = null;
           setSession(null);
           setReports([]);
+          setSelectedTags([]);
+          setRating(50);
+          setDetails('');
+          setSelectedText('');
+          setEvidence(null);
+          setImageName('');
           setReportError(t.reportAuthRequired);
         } else if (error.status === 429) {
           const retryNote = error.retryAfterSeconds ? ` ${t.retryInSeconds} ${error.retryAfterSeconds} s.` : '';
@@ -431,8 +479,10 @@ function App() {
     activeToken.current = null;
     reportRequest.current++;
     await clearStoredSession();
-    await browser.storage.session.remove(['yeray-selected-text', 'yeray-selected-url']);
+    await clearReportDrafts();
     setSelectedText('');
+    setSelectedTags([]);
+    setRating(50);
     setDetails('');
     setEvidence(null);
     setImageName('');
@@ -569,10 +619,11 @@ function App() {
                     onClick={async () => {
                       setSelectedText('');
 
-                      await browser.storage.session.remove([
-                        'yeray-selected-text',
-                        'yeray-selected-url',
-                      ]);
+                      if (draftKey) {
+                        await browser.storage.session.set({
+                          [draftKey]: { ...currentDraft(), selectedText: '' },
+                        });
+                      }
                     }}
                   >
                     {t.removeSelection}
