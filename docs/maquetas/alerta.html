@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yerai · Aviso de seguridad</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#eaf1f3;font-family:Inter,"Segoe UI",Arial,sans-serif;color:#16343a}.preview{min-height:100vh;padding:24px;display:flex;justify-content:flex-end;align-items:flex-start}.alert{width:min(100%,300px);background:#fff;border:1px solid #c7dce3;border-radius:15px;box-shadow:0 12px 36px rgba(14,49,61,.18);overflow:hidden}.top{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #e6f2f6}.logo{width:25px;height:25px;border-radius:8px;background:#176b85;color:white;display:grid;place-items:center}.brand{font-size:13px;font-weight:750;color:#0f3d56;flex:1}.close{border:0;background:transparent;color:#55727a;font-size:21px;line-height:1;cursor:pointer;padding:2px 4px}.content{display:flex;gap:9px;margin:10px 10px 0;padding:10px;border-radius:10px;background:#fff4f2}.warning{width:29px;height:29px;border-radius:10px;display:grid;place-items:center;background:#fce8e8;color:#be2929;flex:none}.copy{min-width:0}.copy h1{font-size:13px;line-height:1.3;margin:0 0 5px;color:#8e2020}.copy p{font-size:11.5px;line-height:1.4;margin:0;color:#405d65}.domain{font-weight:700;color:#16343a;overflow-wrap:anywhere}.actions{display:flex;justify-content:flex-end;padding:9px 10px 10px}.actions button{background:#0f3d56;color:#fff;border:0;border-radius:9px;padding:7px 10px;font-size:11px;font-weight:700;cursor:pointer}button:focus-visible{outline:3px solid #66b7d0;outline-offset:2px}.hidden-message{display:none;position:absolute;top:24px;right:24px;font-size:13px;color:#55727a}.hidden-message button{border:0;background:transparent;color:#176b85;text-decoration:underline;cursor:pointer}
+</style>
+</head>
+<body>
+<main class="preview">
+<section class="alert" id="alert" role="alert" aria-labelledby="title">
+ <div class="top"><span class="logo" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.7 3 8 7 10 4-2 7-5.3 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="brand">Yerai</span><button class="close" aria-label="Cerrar aviso" onclick="hideAlert()">×</button></div>
+ <div class="content"><span class="warning" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v4m0 3h.01"/></svg></span><div class="copy"><h1 id="title">Esta página podría ser fraudulenta</h1><p>Hemos detectado señales de riesgo en <span class="domain">ejemplo.com</span>. Evita introducir datos personales o de pago.</p></div></div>
+ <div class="actions"><button onclick="showDetails()">Ver detalles</button></div>
+</section>
+<div class="hidden-message" id="reset">Aviso cerrado. <button onclick="resetAlert()">Volver a mostrar</button></div>
+</main>
+<script>
+function hideAlert(){document.getElementById('alert').hidden=true;document.getElementById('reset').style.display='block'}
+function resetAlert(){document.getElementById('alert').hidden=false;document.getElementById('reset').style.display='none'}
+function showDetails(){location.href='Yeray.html'}
+</script>
+</body>
+</html>
