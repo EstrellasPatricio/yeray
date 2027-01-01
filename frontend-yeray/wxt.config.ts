@@ -24,4 +24,8 @@ export default defineConfig({
       },
     },
   },
+  dev: {
+    // El puerto 3000 queda libre para la API principal (backend).
+    server: { port: 3100 },
+  },
 });

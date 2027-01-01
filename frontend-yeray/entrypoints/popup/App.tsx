@@ -115,7 +115,6 @@ function App() {
   const [submittingReport, setSubmittingReport] = useState(false);
   const [reportError, setReportError] = useState('');
   const [reportSent, setReportSent] = useState(false);
-
   const [accountMode, setAccountMode] = useState<AccountMode>('signin');
   const [firstName, setFirstName] = useState('');
   const [surname, setSurname] = useState('');
@@ -505,7 +504,6 @@ function App() {
       return iso;
     }
   };
-
   if (view === 'report') {
     const score = reportState === 'risk' ? 91 : reportState === 'safe' ? 8 : null;
     return renderLayout(<main className="content">{renderBack()}<h2 className="page-heading">{t.reportTitle}</h2>

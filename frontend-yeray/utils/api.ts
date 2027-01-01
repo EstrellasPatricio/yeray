@@ -70,7 +70,7 @@ const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
 
 export function getApiBaseUrl(): string {
     const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
-    const configured = env?.VITE_API_BASE_URL?.trim();
+    const configured = env?.VITE_API_BASE_URL?.trim() || env?.WXT_API_BASE_URL?.trim();
     return configured && configured.length > 0 ? configured.replace(/\/+$/, '') : 'http://localhost:3000';
 }
 

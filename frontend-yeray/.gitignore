@@ -25,7 +25,7 @@ web-ext.config.ts
 *.sln
 *.sw?
 
-# Configuración local de la extensión
+# Configuración y variables de entorno locales de la extensión
 .env
 .env.*
 !.env.example

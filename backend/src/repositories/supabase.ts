@@ -48,3 +48,15 @@ export function createScopedSupabaseClient(accessToken?: string): SupabaseClient
         ...(accessToken ? { global: { headers: { Authorization: `Bearer ${accessToken}` } } } : {}),
     });
 }
+
+/** Comprueba que el cliente puede consultar la base de datos en Supabase. */
+export async function verificarConexionBD(): Promise<boolean> {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.from('domains').select('id').limit(1);
+
+    if (error) {
+        throw new Error(`Error al conectar con Supabase: ${error.message}`);
+    }
+
+    return true;
+}

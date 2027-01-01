@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
+import '@/assets/yerai-palette.css';
 import App from './App';
 import './style.css';
 

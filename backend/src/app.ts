@@ -1,10 +1,13 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import { authRoutes } from './controllers/auth.controller.js';
+import { pageScoreRoutes } from './controllers/page-scores.controller.js';
 import { pingRoutes } from './controllers/ping.controller.js';
+import { readyRoutes } from './controllers/ready.controller.js';
 import { reportsRoutes } from './controllers/reports.controller.js';
 import { reputationRoutes } from './controllers/reputation.controller.js';
 import { textAnalysisRoutes } from './controllers/text-analysis.controller.js';
+import { createSupabasePageScoreRepository } from './repositories/page-scores.js';
 import { SupabaseReportsRepository, type ReportsRepository } from './repositories/reports.repository.js';
 import {
     SupabaseAuthService,
@@ -86,8 +89,10 @@ export async function buildApp(deps: AppDependencies = {}): Promise<FastifyInsta
     });
 
     await fastify.register(pingRoutes);
+    await fastify.register(readyRoutes);
     await fastify.register(reputationRoutes, { cache: reputationCache });
     await fastify.register(textAnalysisRoutes);
+    await fastify.register(pageScoreRoutes(createSupabasePageScoreRepository()));
     await fastify.register(authRoutes, { authService, authVerifier });
     await fastify.register(reportsRoutes, { reportsService, authVerifier });
 
