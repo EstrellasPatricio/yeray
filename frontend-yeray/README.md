@@ -1,42 +1,40 @@
 # Extensión Yeray (WXT + React)
 
+Proyecto React, TypeScript y WXT. El [README principal](../README.md) contiene la instalación del backend, la carga de la extensión y el mapa completo de código y documentación.
+
+- [Popup (incluidos cuenta, reporte e historial)](entrypoints/popup/App.tsx)
+- [Content script y selección de texto](entrypoints/content/App.tsx)
+- [Panel de análisis textual (P11)](components/TextAnalysisPanel.tsx)
+- [Background](entrypoints/background.ts)
+- [Cliente API](utils/api.ts)
+- [Configuración del manifest](wxt.config.ts)
+
 ## Requisitos y comandos
 
-El proyecto usa pnpm (ver `pnpm-lock.yaml`).
+Desde esta carpeta y con pnpm 10.34.8 (ver `pnpm-lock.yaml`):
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev            # extensión en modo desarrollo (servidor en el puerto 3100)
-pnpm compile        # comprobación de tipos
-pnpm test           # pruebas con Vitest (fakeBrowser de WXT)
-pnpm build          # compilación en .output/chrome-mv3
+pnpm run compile    # comprobación de tipos
+pnpm run build      # compilación en .output/chrome-mv3
+pnpm test           # pruebas unitarias (Vitest + node:test)
 ```
 
-Para probarla, carga `.output/chrome-mv3` como extensión sin empaquetar desde `chrome://extensions`.
+Carga `.output/chrome-mv3/` como extensión sin empaquetar en Chrome o Edge. La API por defecto es `http://localhost:3000`.
 
 ## Variables de entorno
 
-Copia `.env.example` como `.env`. No pongas secretos: las variables `WXT_` acaban dentro del código de la extensión.
+Copia `.env.example` como `.env`. No pongas secretos: las variables `VITE_` y `WXT_` acaban dentro del código de la extensión.
 
 | Variable | Uso |
 | --- | --- |
-| `WXT_API_BASE_URL` | URL base de la API principal. Por defecto `http://localhost:3000`. |
+| `VITE_API_BASE_URL` / `WXT_API_BASE_URL` | URL base de la API principal. Por defecto `http://localhost:3000`. |
 | `WXT_AUTH_MOCK` | `true` usa un cliente de autenticación simulado que no necesita backend. |
 | `WXT_AUTH_MOCK_EMAIL_CONFIRMATION` | Con el mock, `true` simula que el registro exige confirmar el correo. |
 | `WXT_REPUTATION_MOCK` | Escenario simulado de la consulta de reputación (por ejemplo `rate_limited`). Vacío usa el backend. |
 
-## Autenticación
+## Documentación adicional
 
-El contrato con el backend está documentado en [docs/contrato-api-auth.md](docs/contrato-api-auth.md).
-
-
-- `utils/auth/contract.ts`: contrato con el backend (endpoints, tipos y códigos de error).
-- `utils/auth/http-client.ts` y `utils/auth/mock-client.ts`: cliente real y simulado con la misma interfaz.
-- `utils/auth/session.ts`: inicio y cierre de sesión, y recuperación de la sesión al abrir el popup.
-- `utils/storage/auth-storage.ts`: acceso a `chrome.storage`. El access token se guarda en `storage.session` y el refresh token en `storage.local`. La contraseña no se guarda nunca.
-- `utils/api/authorized-fetch.ts`: fetch para endpoints protegidos, que añade el token y refresca ante un 401.
-- `components/account/`: vista de cuenta del popup, basada en la maqueta del equipo.
-
-## Reputación del sitio
-
-La vista de inicio lee la pestaña activa y consulta `POST /reputation`. Si la consulta no da un resultado utilizable, muestra "Análisis no disponible" con el motivo. Detalle en [docs/estado-degradado-virustotal.md](docs/estado-degradado-virustotal.md).
+- Contrato de autenticación: [docs/contrato-api-auth.md](docs/contrato-api-auth.md).
+- Estado degradado de VirusTotal: [docs/estado-degradado-virustotal.md](docs/estado-degradado-virustotal.md).

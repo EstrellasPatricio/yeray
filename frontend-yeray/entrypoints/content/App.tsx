@@ -16,7 +16,7 @@ function App() {
 
   const [warningVisible, setWarningVisible] = useState(true);
   const [showDetails, setShowDetails] = useState(false);
-  const [selectionKey, setSelectionKey] = useState('');
+  const [selectionId, setSelectionId] = useState('');
   const [selectionUrl, setSelectionUrl] = useState('');
   const [selectionActive, setSelectionActive] = useState(false);
   const [selectionSaved, setSelectionSaved] = useState(false);
@@ -27,12 +27,15 @@ function App() {
         typeof message === 'object' &&
         message !== null &&
         'type' in message &&
-        message.type === 'YERAY_START_TEXT_SELECTION' && 'draftKey' in message && typeof message.draftKey === 'string' && 'expectedUrl' in message && message.expectedUrl === window.location.href
+        message.type === 'YERAY_START_TEXT_SELECTION' &&
+        'selectionId' in message && typeof message.selectionId === 'string' &&
+        'expectedUrl' in message && message.expectedUrl === window.location.href
       ) {
-        setSelectionKey(message.draftKey);
+        setSelectionId(message.selectionId);
         setSelectionUrl(message.expectedUrl);
         setSelectionActive(true);
         setSelectionSaved(false);
+        return Promise.resolve(true);
       }
     };
 
@@ -43,6 +46,7 @@ function App() {
   useEffect(() => {
     if (!selectionActive) return;
 
+    let saving = false;
     const captureSelection = async () => {
       if (window.location.href !== selectionUrl) {
         setSelectionActive(false);
@@ -50,14 +54,24 @@ function App() {
       }
 
       const selectedText = window.getSelection()?.toString().trim() ?? '';
-      if (!selectedText) return;
+      if (!selectedText || saving) return;
 
-      const stored = await browser.storage.local.get(selectionKey);
-      if (window.location.href !== selectionUrl) {
-        setSelectionActive(false);
+      saving = true;
+      try {
+        const saved = await browser.runtime.sendMessage({
+          type: 'YERAY_SAVE_SELECTION',
+          selectionId,
+          text: selectedText.slice(0, 1000),
+        });
+        if (!saved || window.location.href !== selectionUrl) {
+          setSelectionActive(false);
+          return;
+        }
+      } catch {
         return;
+      } finally {
+        saving = false;
       }
-      await browser.storage.local.set({ [selectionKey]: { ...(stored[selectionKey] as object), selectedText, resume: true } });
 
       window.getSelection()?.removeAllRanges();
       setSelectionActive(false);
@@ -68,7 +82,7 @@ function App() {
 
     document.addEventListener('mouseup', captureSelection);
     return () => document.removeEventListener('mouseup', captureSelection);
-  }, [selectionActive, selectionKey, selectionUrl]);
+  }, [selectionActive, selectionId, selectionUrl]);
 
   if (!isRiskDemo && !selectionActive && !selectionSaved) {
     return null;
