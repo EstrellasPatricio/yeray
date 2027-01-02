@@ -636,6 +636,8 @@ function App() {
               <div className="rating-row">
                 <input
                   type="range"
+                  aria-label={t.dangerRating}
+                  step="1"
                   min="0"
                   max="100"
                   value={rating}
@@ -646,6 +648,8 @@ function App() {
 
                 <input
                   type="number"
+                  aria-label={t.dangerRating}
+                  step="1"
                   min="0"
                   max="100"
                   value={rating}
@@ -655,7 +659,7 @@ function App() {
                         0,
                         Math.min(
                           100,
-                          Number(e.target.value) || 0,
+                          Math.round(Number(e.target.value) || 0),
                         ),
                       ),
                     )
